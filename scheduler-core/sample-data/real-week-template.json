@@ -1,0 +1,25 @@
+{
+  "description": "Copy this file, fill in one real week, run: mvn -q -pl scheduler-core exec:java -Dexec.args=\"scheduler-core/sample-data/my-week.json\". Use initials, not full names. Shift times/staffing below are guesses: change them to the real ones. Availability: day keys MON..SUN, ranges HH:mm-HH:mm, add * for preferred. Leave a day out = not available that day. submitted=false = person did not answer (counts as not available). Skills: OPEN, CLOSE, CASH_COUNT, BAKERY. maxHoursPerWeek null = 20 h.",
+  "weekStart": "2026-12-14",
+  "settings": {
+    "defaultMaxHoursPerWeek": 20,
+    "maxHoursPerDay": 9,
+    "maxShiftsPerDay": 2,
+    "minRestHours": 11,
+    "maxConsecutiveDays": 5,
+    "solverTimeLimitSeconds": 10
+  },
+  "shiftTemplates": [
+    { "name": "Morning",   "days": ["ALL"], "start": "07:00", "end": "13:00", "minStaff": 2, "maxStaff": 3, "requires": { "OPEN": 1 } },
+    { "name": "Afternoon", "days": ["ALL"], "start": "13:00", "end": "17:00", "minStaff": 1, "maxStaff": 2, "requires": {} },
+    { "name": "Closing",   "days": ["ALL"], "start": "17:00", "end": "22:00", "minStaff": 2, "maxStaff": 3, "requires": { "CLOSE": 1, "CASH_COUNT": 1, "BAKERY": 1 } }
+  ],
+  "employees": [
+    { "id": "mg", "name": "M.G.", "skills": ["OPEN", "CLOSE", "CASH_COUNT"], "coreStaff": true, "minHoursPerWeek": 12, "maxHoursPerWeek": null,
+      "availability": { "MON": ["07:00-13:00"], "TUE": ["17:00-22:00*"], "WED": ["07:00-22:00"] } },
+    { "id": "ab", "name": "A.B.", "skills": [],
+      "availability": { "MON": ["07:00-17:00"], "THU": ["13:00-22:00"] } },
+    { "id": "xy", "name": "X.Y.", "skills": [], "submitted": false }
+  ],
+  "locked": []
+}

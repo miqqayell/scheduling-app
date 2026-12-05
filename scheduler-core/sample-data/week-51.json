@@ -1,0 +1,52 @@
+{
+  "description": "Demo week 51 (14–20 Dec 2026). Made-up but realistic: 3 senior students, 10 students, 1 deactivated, 1 who did not submit. Times HH:mm-HH:mm, '*' = preferred.",
+  "weekStart": "2026-12-14",
+  "settings": {
+    "defaultMaxHoursPerWeek": 20,
+    "maxHoursPerDay": 9,
+    "maxShiftsPerDay": 2,
+    "minRestHours": 11,
+    "maxConsecutiveDays": 5,
+    "solverTimeLimitSeconds": 10
+  },
+  "shiftTemplates": [
+    { "name": "Morning",   "days": ["ALL"], "start": "07:00", "end": "13:00", "minStaff": 2, "maxStaff": 3, "requires": { "OPEN": 1 } },
+    { "name": "Afternoon", "days": ["ALL"], "start": "13:00", "end": "17:00", "minStaff": 1, "maxStaff": 2, "requires": {} },
+    { "name": "Closing",   "days": ["ALL"], "start": "17:00", "end": "22:00", "minStaff": 2, "maxStaff": 3, "requires": { "CLOSE": 1, "CASH_COUNT": 1, "BAKERY": 1 } }
+  ],
+  "employees": [
+    { "id": "mikayel", "name": "Mikayel G.", "role": "SENIOR_STUDENT", "skills": ["OPEN", "CLOSE", "CASH_COUNT"], "coreStaff": true, "minHoursPerWeek": 12,
+      "availability": { "MON": ["07:00-13:00"], "TUE": ["17:00-22:00*"], "WED": ["07:00-13:00"], "THU": ["17:00-22:00"], "FRI": ["07:00-22:00"], "SAT": ["07:00-13:00"] } },
+    { "id": "dana", "name": "Dana P.", "role": "SENIOR_STUDENT", "skills": ["OPEN", "CLOSE", "CASH_COUNT", "BAKERY"], "coreStaff": true, "minHoursPerWeek": 12,
+      "availability": { "MON": ["13:00-22:00"], "TUE": ["07:00-13:00*"], "WED": ["17:00-22:00"], "THU": ["07:00-22:00"], "SAT": ["17:00-22:00"], "SUN": ["07:00-22:00"] } },
+    { "id": "ali", "name": "Ali R.", "role": "SENIOR_STUDENT", "skills": ["OPEN", "CLOSE", "CASH_COUNT", "BAKERY"], "coreStaff": true, "minHoursPerWeek": 12,
+      "availability": { "MON": ["17:00-22:00"], "TUE": ["07:00-17:00"], "WED": ["07:00-13:00"], "THU": ["17:00-22:00*"], "FRI": ["17:00-22:00"], "SUN": ["13:00-22:00"] } },
+
+    { "id": "lotte", "name": "Lotte V.", "role": "STUDENT", "skills": ["BAKERY"],
+      "availability": { "MON": ["17:00-22:00"], "TUE": ["17:00-22:00"], "WED": ["17:00-22:00"], "FRI": ["13:00-22:00"], "SAT": ["17:00-22:00*"], "SUN": ["17:00-22:00"] } },
+    { "id": "noor", "name": "Noor B.", "role": "STUDENT", "skills": ["OPEN"],
+      "availability": { "MON": ["07:00-13:00"], "THU": ["07:00-13:00"], "FRI": ["07:00-13:00*"], "SAT": ["07:00-17:00"], "SUN": ["07:00-13:00"] } },
+    { "id": "sam", "name": "Sam D.", "role": "STUDENT", "skills": ["CLOSE", "CASH_COUNT"],
+      "availability": { "TUE": ["13:00-22:00"], "WED": ["17:00-22:00"], "FRI": ["17:00-22:00"], "SAT": ["17:00-22:00"], "SUN": ["17:00-22:00"] } },
+    { "id": "lucas", "name": "Lucas M.", "role": "STUDENT", "skills": ["OPEN"],
+      "availability": { "TUE": ["07:00-13:00"], "WED": ["07:00-17:00"], "SAT": ["07:00-13:00"], "SUN": ["07:00-13:00"] } },
+    { "id": "anna", "name": "Anna D.", "role": "STUDENT", "skills": [],
+      "availability": { "MON": ["07:00-17:00"], "TUE": ["07:00-13:00"], "THU": ["13:00-22:00"], "SAT": ["07:00-17:00*"] } },
+    { "id": "yasmine", "name": "Yasmine E.", "role": "STUDENT", "skills": [],
+      "availability": { "MON": ["13:00-22:00"], "WED": ["13:00-22:00"], "FRI": ["13:00-22:00"], "SUN": ["13:00-17:00"] } },
+    { "id": "emma", "name": "Emma L.", "role": "STUDENT", "skills": [], "maxHoursPerWeek": 12,
+      "note": "Exam on Thursday afternoon, fewer hours please",
+      "availability": { "TUE": ["13:00-22:00"], "THU": ["07:00-13:00"], "SAT": ["13:00-22:00"], "SUN": ["07:00-13:00"] } },
+    { "id": "milan", "name": "Milan S.", "role": "STUDENT", "skills": [],
+      "availability": { "MON": ["07:00-13:00"], "WED": ["07:00-22:00"], "FRI": ["07:00-17:00"], "SUN": ["13:00-22:00"] } },
+    { "id": "ines", "name": "Ines K.", "role": "STUDENT", "skills": [],
+      "availability": { "TUE": ["07:00-22:00"], "THU": ["13:00-22:00"], "SAT": ["07:00-13:00"], "SUN": ["07:00-17:00"] } },
+    { "id": "jonas", "name": "Jonas W.", "role": "STUDENT", "skills": [],
+      "availability": { "MON": ["13:00-17:00"], "WED": ["13:00-17:00"], "THU": ["13:00-17:00"], "FRI": ["13:00-22:00"], "SAT": ["13:00-22:00"] } },
+
+    { "id": "ruben", "name": "Ruben H.", "role": "STUDENT", "skills": ["OPEN"], "active": false,
+      "availability": { "MON": ["07:00-22:00"], "TUE": ["07:00-22:00"] } },
+    { "id": "sofie", "name": "Sofie T.", "role": "STUDENT", "skills": [], "submitted": false }
+  ],
+  "locked": []
+}
