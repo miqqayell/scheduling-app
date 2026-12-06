@@ -6,10 +6,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * One concrete shift in the week. A shift belongs to the date it starts on,
- * even when it ends after midnight.
- */
 public record ShiftData(
         String id,
         String name,
@@ -18,7 +14,6 @@ public record ShiftData(
         int minStaff,
         int maxStaff,
         List<SkillRequirement> requirements) {
-
     public ShiftData {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");

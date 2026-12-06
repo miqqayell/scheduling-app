@@ -1,0 +1,12 @@
+package be.store.scheduler.audit;
+
+public enum AuditAction {
+    ADMIN_SEEDED,
+    EMPLOYEE_INVITED,
+    INVITE_RESENT,
+    INVITE_ACCEPTED,
+    PASSWORD_RESET_REQUESTED,
+    PASSWORD_RESET,
+    PRIVACY_NOTICE_ACCEPTED,
+    EMPLOYEE_DEACTIVATED
+}

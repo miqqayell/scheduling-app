@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{'admin.section.' + ${section}})}"></head>
+<body>
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <h1 class="h3 mb-4" th:text="#{'admin.section.' + ${section}}">Section</h1>
+        <div class="empty-state" th:text="#{admin.section.empty}"></div>
+    </main>
+</div>
+</body>
+</html>

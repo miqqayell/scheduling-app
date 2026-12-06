@@ -31,11 +31,9 @@ import static be.store.scheduler.scheduling.TestData.withOvertime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CpSatScheduleGeneratorTest {
-
     private final ScheduleGenerator generator = new CpSatScheduleGenerator();
     private final HardConstraintValidator validator = new HardConstraintValidator();
 
-    /** Solve and assert the result is a schedule that passes the independent validator. */
     private ScheduleResult solveValid(SchedulingInput input) {
         ScheduleResult result = generator.generate(input);
         assertThat(result.status()).as(result.diagnostics().toString()).isIn(SolverStatus.OPTIMAL, SolverStatus.FEASIBLE);
@@ -81,7 +79,7 @@ class CpSatScheduleGeneratorTest {
         ShiftData closing = shift("MON-Closing", 0, "17:00", "22:00", 1, 2);
         SchedulingInput input = new SchedulingInput(List.of(
                 employee("early", List.of(slot(0, "07:00", "13:00"))),
-                employee("partial", List.of(slot(0, "11:00", "20:00"))), // covers no full shift except... none
+                employee("partial", List.of(slot(0, "11:00", "20:00"))),
                 employee("allDay", allWeek()),
                 employee("evening", List.of(slot(0, "17:00", "22:00")))),
                 List.of(morning, longDay, closing), List.of(), settings());
@@ -96,7 +94,7 @@ class CpSatScheduleGeneratorTest {
     void weeklyCapIsNeverExceededAndApprovedOvertimeCounts() {
         List<ShiftData> shifts = new ArrayList<>();
         for (int d = 0; d < 7; d++) {
-            shifts.add(shift(d + "-Day", d, "09:00", "13:00", 1, 2)); // 7 × 4 h = 28 h of minimum demand
+            shifts.add(shift(d + "-Day", d, "09:00", "13:00", 1, 2));
         }
         EmployeeData eager = withOvertime(employee("eager", allWeek()), 60);
         EmployeeData helper = withMaxHours(employee("helper", allWeek()), 12);
@@ -112,7 +110,7 @@ class CpSatScheduleGeneratorTest {
     void weeklyCapMakesWeekInfeasibleWhenDemandIsTooHigh() {
         List<ShiftData> shifts = new ArrayList<>();
         for (int d = 0; d < 6; d++) {
-            shifts.add(shift(d + "-Day", d, "09:00", "13:00", 1, 1)); // 24 h needed, one person, cap 20 h
+            shifts.add(shift(d + "-Day", d, "09:00", "13:00", 1, 1));
         }
         SchedulingInput input = new SchedulingInput(List.of(employee("only", allWeek())), shifts, List.of(),
                 settings().withTimeLimitSeconds(5));
@@ -143,7 +141,6 @@ class CpSatScheduleGeneratorTest {
         EmployeeData favourite = employee("favourite", Set.of(), List.of(
                 be.store.scheduler.scheduling.TestData.preferred(0, "07:00", "22:00")));
         EmployeeData other = employee("other", List.of(slot(0, "17:00", "22:00")));
-        // "addAnyway" is not available Monday morning at all: a manager's "Add anyway" lock.
         EmployeeData addAnyway = employee("addAnyway", List.of(slot(2, "07:00", "13:00")));
 
         SchedulingInput input = new SchedulingInput(List.of(favourite, other, addAnyway), List.of(morning, evening),
@@ -156,7 +153,6 @@ class CpSatScheduleGeneratorTest {
         assertThat(staffOn(result, "MON-Morning")).containsExactly("addAnyway");
         assertThat(staffOn(result, "MON-Closing")).containsExactly("other");
         assertThat(result.diagnostics()).extracting(Diagnostic::code).contains("LOCK_OUTSIDE_AVAILABILITY");
-        // The only rule the validator may flag is the manager's own "add anyway" choice.
         assertThat(validator.validate(input, result.assignments()))
                 .allMatch(v -> v.rule() == be.store.scheduler.scheduling.validation.Violation.Rule.OUTSIDE_AVAILABILITY
                         && v.employeeId().equals("addAnyway"));
@@ -188,7 +184,6 @@ class CpSatScheduleGeneratorTest {
             shifts.add(shift(d + "-Morning", d, "07:00", "11:00", 1, 1));
             shifts.add(shift(d + "-Evening", d, "18:00", "22:00", 1, 1));
         }
-        // 14 shifts × 4 h = 56 h over 4 identical students = 14 h each when fair.
         List<EmployeeData> students = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             students.add(employee("s" + i, allWeek()));
@@ -216,8 +211,6 @@ class CpSatScheduleGeneratorTest {
 
         assertThat(result.status()).isEqualTo(SolverStatus.INFEASIBLE);
         assertThat(result.assignments()).isEmpty();
-        // Cash and Bakery are also missing that evening (only the closers have them), so several errors are expected;
-        // the CLOSE one must be there, naming the shift and the skill.
         assertThat(result.diagnostics())
                 .filteredOn(d -> d.severity() == Diagnostic.Severity.ERROR)
                 .allMatch(d -> d.shiftId().equals("THU-Closing"))

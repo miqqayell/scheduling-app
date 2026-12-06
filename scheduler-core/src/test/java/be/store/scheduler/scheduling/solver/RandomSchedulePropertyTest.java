@@ -21,12 +21,7 @@ import static be.store.scheduler.scheduling.TestData.shift;
 import static be.store.scheduler.scheduling.TestData.slot;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Property-style test: for many random weeks, whenever the solver returns a schedule, that schedule must pass
- * every hard rule of the independent validator. Seeded, so failures are reproducible.
- */
 class RandomSchedulePropertyTest {
-
     private static final String[] SKILLS = {"OPEN", "CLOSE", "CASH_COUNT", "BAKERY"};
     private static final String[][] RANGES = {
             {"07:00", "13:00"}, {"13:00", "17:00"}, {"17:00", "22:00"}, {"07:00", "17:00"}, {"13:00", "22:00"},
@@ -92,7 +87,6 @@ class RandomSchedulePropertyTest {
                     active, submitted, overtime, slots));
         }
 
-        // Occasionally exclude someone from a shift by hand.
         List<LockedAssignment> locked = new ArrayList<>();
         if (rnd.nextBoolean()) {
             locked.add(LockedAssignment.exclude("e" + rnd.nextInt(count), shifts.get(rnd.nextInt(shifts.size())).id()));

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{login.title})}"></head>
+<body>
+<main class="auth-page">
+    <div class="auth-card">
+        <div class="mb-4" th:replace="~{fragments/layout :: brand}"></div>
+
+        <div class="card p-4 mt-4">
+            <h1 class="h4 mb-3" th:text="#{login.title}">Log in</h1>
+
+            <div class="alert alert-danger py-2" th:if="${param.error}" th:text="#{login.error}" role="alert"></div>
+            <div class="alert alert-success py-2" th:if="${param.logout}" th:text="#{login.logout}" role="status"></div>
+            <div class="alert alert-success py-2" th:if="${param.activated}" th:text="#{login.activated}" role="status"></div>
+            <div class="alert alert-success py-2" th:if="${param.reset}" th:text="#{login.reset}" role="status"></div>
+            <div class="alert alert-warning py-2" th:if="${param.expired}" th:text="#{login.expired}" role="status"></div>
+
+            <form th:action="@{/login}" method="post" novalidate>
+                <div class="mb-3">
+                    <label for="email" class="form-label" th:text="#{login.email}">Email</label>
+                    <input type="email" id="email" name="email" class="form-control form-control-lg"
+                           autocomplete="username" autocapitalize="none" required autofocus>
+                </div>
+                <div class="mb-2">
+                    <label for="password" class="form-label" th:text="#{login.password}">Password</label>
+                    <input type="password" id="password" name="password" class="form-control form-control-lg"
+                           autocomplete="current-password" required>
+                </div>
+                <div class="mb-3 text-end">
+                    <a th:href="@{/forgot-password}" class="small" th:text="#{login.forgot}">Forgot password?</a>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg w-100" th:text="#{login.submit}">Log in</button>
+            </form>
+        </div>
+
+        <p class="info-box mt-3 mb-2" th:text="#{login.info}"></p>
+        <p class="text-center small"><a th:href="@{/privacy}" th:text="#{nav.privacy}">Privacy</a></p>
+    </div>
+</main>
+</body>
+</html>

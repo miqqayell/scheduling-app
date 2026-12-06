@@ -27,9 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Reads a {@link WeekFile} JSON and expands shift templates into the shifts of that week. */
 public final class WeekFileLoader {
-
     private static final Map<String, DayOfWeek> DAY_KEYS = Map.of(
             "MON", DayOfWeek.MONDAY, "TUE", DayOfWeek.TUESDAY, "WED", DayOfWeek.WEDNESDAY,
             "THU", DayOfWeek.THURSDAY, "FRI", DayOfWeek.FRIDAY, "SAT", DayOfWeek.SATURDAY,
@@ -85,7 +83,6 @@ public final class WeekFileLoader {
         return new SchedulingInput(employees, shifts, locked, settings);
     }
 
-    /** Shift ids look like "THU-Closing": day key + template name without spaces. */
     public static String shiftId(DayOfWeek day, String templateName) {
         return day.name().substring(0, 3) + "-" + templateName.replace(" ", "");
     }
@@ -169,7 +166,6 @@ public final class WeekFileLoader {
         return new AvailabilitySlot(start, end, preferred);
     }
 
-    /** An end time at or before the start time means the range ends the next day (crosses midnight). */
     private static LocalDateTime endAfter(LocalDateTime start, LocalTime endTime) {
         LocalDateTime end = start.toLocalDate().atTime(endTime);
         return end.isAfter(start) ? end : end.plusDays(1);

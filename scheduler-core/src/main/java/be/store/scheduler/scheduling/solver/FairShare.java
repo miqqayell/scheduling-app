@@ -10,16 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * Computes a target number of minutes per employee, used by the fairness term of the objective.
- *
- * <p>The work to hand out is the minimum staffing of every shift. Core staff are served first (they get
- * preference for hours), then the rest is spread evenly over everyone else ("water-filling"): each person
- * gets the same level L, except people who cannot reach L (low cap or little availability), who get
- * everything they can take.
- */
 final class FairShare {
-
     private FairShare() {
     }
 
@@ -40,7 +31,6 @@ final class FairShare {
         return targets;
     }
 
-    /** Most minutes this employee could work this week, ignoring everyone else. Approximate on purpose. */
     static int potentialMinutes(SchedulingInput input, EmployeeData e) {
         Map<java.time.LocalDate, Integer> perDay = new TreeMap<>();
         for (ShiftData s : input.shifts()) {
@@ -54,7 +44,6 @@ final class FairShare {
         return Math.min(total, e.weeklyCapMinutes(input.settings()));
     }
 
-    /** Hands out up to {@code amount} minutes evenly over the group; returns what could not be handed out. */
     private static long waterFill(List<EmployeeData> group, Map<String, Integer> potential, long amount,
                                   Map<String, Integer> targets) {
         List<EmployeeData> open = new ArrayList<>(group);

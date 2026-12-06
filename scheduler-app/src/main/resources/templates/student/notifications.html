@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{student.alerts.title})}"></head>
+<body>
+<main class="student-page">
+    <header th:replace="~{fragments/layout :: studentHeader(#{student.alerts.title})}"></header>
+    <div class="empty-state" th:text="#{student.alerts.empty}"></div>
+    <p class="text-center text-body-secondary small mt-3" th:text="#{student.alerts.emailNote}"></p>
+</main>
+<nav th:replace="~{fragments/layout :: studentTabs}"></nav>
+</body>
+</html>

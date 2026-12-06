@@ -16,14 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Fast counting checks that run before the solver and explain, in plain language, why a week cannot be
- * scheduled: e.g. "Thursday Closing (17:00–22:00): requires 1 × CLOSE, but nobody with CLOSE is available."
- *
- * <p>ERROR diagnostics mean the week is certainly infeasible; INFO/WARNING ones are context for the manager.
- */
 public final class PreChecker {
-
     private final HardConstraintValidator validator = new HardConstraintValidator();
 
     public List<Diagnostic> check(SchedulingInput input) {
@@ -67,7 +60,6 @@ public final class PreChecker {
         }
     }
 
-    /** Locks that refer to deactivated people, or that already break a personal rule among themselves. */
     private void checkLocks(SchedulingInput input, List<Diagnostic> out) {
         Map<String, EmployeeData> employees = input.employeesById();
         List<Assignment> lockedIn = new ArrayList<>();

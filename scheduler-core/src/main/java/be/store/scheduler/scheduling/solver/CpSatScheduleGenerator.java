@@ -28,23 +28,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-/**
- * Weekly scheduler on Google OR-Tools CP-SAT.
- *
- * <h2>Variables</h2>
- * {@code x[e][s]} = 1 if employee e works shift s. The variable only exists when e is available for the
- * <em>whole</em> shift (or the manager locked e onto s). No variable = the solver cannot pick that pair,
- * which is how availability (hard rule 1) is guaranteed.
- *
- * <h2>Hard constraints</h2>
- * staffing min/max, skill coverage, no overlap, weekly cap (minus approved overtime), max minutes and
- * shifts per day, minimum rest between days, max consecutive days, locks, inactive / non-responders excluded.
- *
- * <h2>Objective (minimised)</h2>
- * {@code w.minHoursShortfall × shortfall + w.fairnessDeviation × |hours − fair share| − w.preferredSlot × preferred minutes}.
- */
 public final class CpSatScheduleGenerator implements ScheduleGenerator {
-
     private static volatile boolean nativeLoaded;
 
     private final PreChecker preChecker = new PreChecker();
@@ -53,7 +37,7 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
     public ScheduleResult generate(SchedulingInput input) {
         long startedAt = System.currentTimeMillis();
         try {
-            loadNativeLibraries(); // one-off per JVM; done before timing so durationMs is solver time only
+            loadNativeLibraries();
             startedAt = System.currentTimeMillis();
             List<Diagnostic> diagnostics = new ArrayList<>(preChecker.check(input));
             boolean preCheckFailed = diagnostics.stream().anyMatch(d -> d.severity() == Diagnostic.Severity.ERROR);
@@ -82,7 +66,6 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 ShiftData shift = shifts.get(s);
                 if (Eligibility.needsVariable(input, emp, shift)) {
                     x[e][s] = model.newBoolVar("x_" + emp.id() + "_" + shift.id());
-                    // Hard rule 9: locked assignments are fixed to 1. (Exclusions simply get no variable.)
                     if (input.isLockedIn(emp.id(), shift.id())) {
                         model.addEquality(x[e][s], 1);
                     }
@@ -98,11 +81,8 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                     onShift.add(x[e][s]);
                 }
             }
-            // Hard rule 2: minStaff <= people on shift <= maxStaff.
             model.addLinearConstraint(sum(onShift), shift.minStaff(), shift.maxStaff());
 
-            // Hard rule 3: for each required skill, at least minCount people with that skill.
-            // This is what guarantees nobody without CLOSE is ever alone on a closing shift.
             for (SkillRequirement req : shift.requirements()) {
                 List<BoolVar> skilled = new ArrayList<>();
                 for (int e = 0; e < nE; e++) {
@@ -128,7 +108,6 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 }
             }
 
-            // Hard rules 4 + 7: no two overlapping shifts, and minimum rest between shifts on different days.
             for (int i = 0; i < mine.size(); i++) {
                 for (int j = i + 1; j < mine.size(); j++) {
                     ShiftData a = shifts.get(mine.get(i));
@@ -139,11 +118,9 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 }
             }
 
-            // Hard rule 5: weekly minutes <= personal cap (default 20 h) minus approved overtime.
             LinearExpr weekMinutes = minutes(x[e], shifts, mine);
             model.addLessOrEqual(weekMinutes, emp.weeklyCapMinutes(settings));
 
-            // Hard rules 6 + 8: daily limits and max consecutive working days.
             Map<LocalDate, List<Integer>> byDay = new TreeMap<>();
             for (int s : mine) {
                 byDay.computeIfAbsent(shifts.get(s).date(), d -> new ArrayList<>()).add(s);
@@ -164,13 +141,11 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                     model.addImplication(lit, works);
                     worksMinusShifts.addTerm(lit, -1);
                 }
-                // works <= number of shifts that day, so works = 1 exactly when at least one shift is worked.
                 model.addLessOrEqual(worksMinusShifts, 0);
                 worksDay.put(day.getKey(), works);
             }
             addMaxConsecutiveDays(model, days, worksDay, settings.maxConsecutiveDays());
 
-            // Soft goals.
             int weekCap = emp.weeklyCapMinutes(settings);
             IntVar hours = model.newIntVar(0, weekCap, "minutes_" + emp.id());
             model.addEquality(hours, weekMinutes);
@@ -237,7 +212,6 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
         return new ScheduleResult(mapped, assignments, objectiveValue, elapsed(startedAt), diagnostics);
     }
 
-    /** In every window of (max + 1) calendar days, the employee works at most {@code max} of them. */
     private static void addMaxConsecutiveDays(CpModel model, List<LocalDate> days, Map<LocalDate, BoolVar> worksDay, int max) {
         if (max <= 0 || days.size() <= max) {
             return;
@@ -256,7 +230,6 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
         }
     }
 
-    /** All calendar days from the first to the last shift, including days without shifts. */
     private static List<LocalDate> calendarDays(List<ShiftData> shifts) {
         TreeSet<LocalDate> dates = new TreeSet<>();
         shifts.forEach(s -> dates.add(s.date()));

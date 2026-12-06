@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>scheduler-core</artifactId>
-    <name>Store Schedule – solver core (no Spring)</name>
+    <name>Store Schedule - solver core</name>
 
     <dependencies>
         <dependency>
@@ -41,14 +41,6 @@
 
     <build>
         <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <!-- OR-Tools loads a native library through JNI -->
-                    <argLine>--enable-native-access=ALL-UNNAMED</argLine>
-                </configuration>
-            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>

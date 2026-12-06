@@ -13,9 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** Tiny builders for solver test scenarios. Day 0 = Monday 14 Dec 2026. */
 public final class TestData {
-
     public static final LocalDate MONDAY = LocalDate.of(2026, 12, 14);
 
     private TestData() {
@@ -29,7 +27,6 @@ public final class TestData {
         return MONDAY.plusDays(day).atTime(LocalTime.parse(time));
     }
 
-    /** {@code requirements} like "CLOSE:1", "CASH_COUNT:1". End before start = crosses midnight. */
     public static ShiftData shift(String id, int day, String start, String end, int min, int max, String... requirements) {
         LocalDateTime s = at(day, start);
         LocalDateTime e = at(day, end);
@@ -53,7 +50,6 @@ public final class TestData {
         return new AvailabilitySlot(at(day, start), at(day, end), true);
     }
 
-    /** Available 07:00–22:00 every day of the week. */
     public static List<AvailabilitySlot> allWeek() {
         List<AvailabilitySlot> slots = new ArrayList<>();
         for (int d = 0; d < 7; d++) {

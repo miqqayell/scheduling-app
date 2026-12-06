@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{privacy.title})}"></head>
+<body>
+<main class="privacy-page">
+    <div th:replace="~{fragments/layout :: brand}"></div>
+    <h1 class="h3 mt-4" th:text="#{privacy.title}">Privacy note</h1>
+    <p class="alert alert-info" th:if="${param.first}" th:text="#{privacy.firstLogin}"></p>
+
+    <section>
+        <h2 class="h6" th:text="#{privacy.stored.title}">What we store</h2>
+        <p th:text="#{privacy.stored.body}"></p>
+    </section>
+    <section>
+        <h2 class="h6" th:text="#{privacy.why.title}">Why</h2>
+        <p th:text="#{privacy.why.body}"></p>
+    </section>
+    <section>
+        <h2 class="h6" th:text="#{privacy.who.title}">Who can see it</h2>
+        <p th:text="#{privacy.who.body}"></p>
+    </section>
+    <section>
+        <h2 class="h6" th:text="#{privacy.howLong.title}">How long</h2>
+        <p th:text="#{privacy.howLong.body}"></p>
+    </section>
+    <section>
+        <h2 class="h6" th:text="#{privacy.where.title}">Where</h2>
+        <p th:text="#{privacy.where.body}"></p>
+    </section>
+
+    <form th:if="${param.first != null and currentUser != null}" th:action="@{/privacy/accept}" method="post">
+        <button type="submit" class="btn btn-primary btn-lg" th:text="#{privacy.accept}">I understand, continue</button>
+    </form>
+    <a th:unless="${currentUser != null}" th:href="@{/login}" th:text="#{link.invalid.login}">Back to log in</a>
+</main>
+</body>
+</html>

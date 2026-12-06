@@ -6,13 +6,11 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Plain input for the solver: no JPA entities, no Spring. */
 public record SchedulingInput(
         List<EmployeeData> employees,
         List<ShiftData> shifts,
         List<LockedAssignment> locked,
         Settings settings) {
-
     public SchedulingInput {
         employees = employees == null ? List.of() : List.copyOf(employees);
         shifts = shifts == null ? List.of() : List.copyOf(shifts);

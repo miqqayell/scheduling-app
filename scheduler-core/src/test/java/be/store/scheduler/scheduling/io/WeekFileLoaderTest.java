@@ -14,7 +14,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WeekFileLoaderTest {
-
     private final WeekFileLoader loader = new WeekFileLoader();
 
     @Test

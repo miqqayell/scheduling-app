@@ -12,7 +12,6 @@ import static be.store.scheduler.scheduling.TestData.slot;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class TimeRangesTest {
-
     private final ShiftData closing = shift("THU-Closing", 3, "17:00", "22:00", 2, 3);
 
     @Test

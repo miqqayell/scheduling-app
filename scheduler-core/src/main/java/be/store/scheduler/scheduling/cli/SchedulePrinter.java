@@ -24,9 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Plain-text rendering of a schedule: days × shifts grid, hours per person, diagnostics. */
 public final class SchedulePrinter {
-
     private static final int CELL = 16;
     private static final int LABEL = 26;
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
@@ -70,7 +68,6 @@ public final class SchedulePrinter {
             staffByShift.computeIfAbsent(a.shiftId(), k -> new ArrayList<>()).add(employees.get(a.employeeId()));
         }
 
-        // Rows = distinct shift shapes (name + times), in start-time order. Columns = Mon..Sun.
         Map<String, Map<LocalDate, ShiftData>> rows = new LinkedHashMap<>();
         input.shifts().stream()
                 .sorted(Comparator.comparing((ShiftData s) -> s.start().toLocalTime()).thenComparing(ShiftData::name))

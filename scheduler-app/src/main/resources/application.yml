@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: store-schedule
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5440/scheduler}
+    username: ${DB_USER:scheduler}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
+    always-use-message-format: true
+  web:
+    locale: en
+    locale-resolver: fixed
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:false}
+          starttls:
+            enable: ${SMTP_STARTTLS:false}
+          connectiontimeout: 5000
+          timeout: 10000
+
+server:
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+  error:
+    whitelabel:
+      enabled: false
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    first-name: ${ADMIN_FIRST_NAME:Store}
+    last-name: ${ADMIN_LAST_NAME:Manager}
+  mail:
+    mode: ${MAIL_MODE:smtp}
+    from: ${MAIL_FROM:Store Schedule <no-reply@localhost>}
+  tokens:
+    invite-validity: 48h
+    reset-validity: 2h

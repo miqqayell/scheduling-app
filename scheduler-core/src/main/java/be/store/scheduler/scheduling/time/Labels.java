@@ -6,9 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
 
-/** Human-readable labels used in diagnostic messages, e.g. "Thursday Closing (17:00–22:00)". */
 public final class Labels {
-
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     private Labels() {

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{link.invalid.title})}"></head>
+<body>
+<main class="auth-page">
+    <div class="auth-card">
+        <div th:replace="~{fragments/layout :: brand}"></div>
+        <div class="card p-4 mt-4">
+            <h1 class="h4" th:text="#{link.invalid.title}">This link doesn't work anymore</h1>
+            <p class="text-body-secondary" th:text="#{link.invalid.body}"></p>
+            <a class="btn btn-primary w-100 mb-2" th:href="@{/forgot-password}" th:text="#{link.invalid.forgot}">Request a new link</a>
+            <a class="btn btn-link w-100" th:href="@{/login}" th:text="#{link.invalid.login}">Back to log in</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{invite.submit})}"></head>
+<body>
+<main class="auth-page">
+    <div class="auth-card">
+        <div th:replace="~{fragments/layout :: brand}"></div>
+
+        <div class="card p-4 mt-4">
+            <h1 class="h4 mb-1" th:text="#{invite.welcome(${invite.firstName()})}">Welcome</h1>
+            <p class="text-body-secondary mb-3" th:text="#{invite.intro}"></p>
+            <p class="mb-3"><span class="badge text-bg-light border fs-6 fw-normal" th:text="${invite.email()}">email</span></p>
+
+            <form th:action="@{/invite/{token}(token=${token})}" th:object="${form}" method="post" novalidate>
+                <div class="mb-3">
+                    <label for="password" class="form-label" th:text="#{invite.newPassword}">New password</label>
+                    <input type="password" th:field="*{password}" class="form-control form-control-lg"
+                           th:classappend="${#fields.hasErrors('password')} ? is-invalid"
+                           autocomplete="new-password" aria-describedby="passwordHint" required>
+                    <div class="invalid-feedback" th:errors="*{password}"></div>
+                    <div id="passwordHint" class="form-text" th:text="#{invite.passwordHint}"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="repeatPassword" class="form-label" th:text="#{invite.repeatPassword}">Repeat password</label>
+                    <input type="password" th:field="*{repeatPassword}" class="form-control form-control-lg"
+                           th:classappend="${#fields.hasErrors('repeatPassword')} ? is-invalid"
+                           autocomplete="new-password" required>
+                    <div class="invalid-feedback" th:errors="*{repeatPassword}"></div>
+                </div>
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="privacyAccepted" name="privacyAccepted" value="true"
+                           th:checked="*{privacyAccepted}"
+                           th:classappend="${#fields.hasErrors('privacyConfirmed')} ? is-invalid">
+                    <label class="form-check-label" for="privacyAccepted">
+                        <span th:text="#{invite.privacy.before}">I've read the</span>
+                        <a th:href="@{/privacy}" target="_blank" rel="noopener" th:text="#{invite.privacy.link}">privacy note</a>
+                    </label>
+                    <div class="invalid-feedback" th:errors="*{privacyConfirmed}"></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg w-100" th:text="#{invite.submit}">Set password</button>
+            </form>
+        </div>
+
+        <div class="info-box mt-3">
+            <strong th:text="#{invite.homeScreen.title}">Add it to your home screen</strong>
+            <div th:text="#{invite.homeScreen.body}"></div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

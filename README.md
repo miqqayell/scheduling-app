@@ -3,14 +3,56 @@
 Weekly staff scheduler for a convenience store. Students enter availability; a **constraint solver
 (Google OR-Tools CP-SAT)** builds a schedule that is guaranteed to respect the store's hard rules.
 
-> Status: **Phase 0 – solver proof of concept.** The web app (Spring Boot) starts in Phase 1.
+> Status: **Phase 1 – skeleton & auth.** Login, invite link, forgot password, privacy note, empty dashboards.
 
 ## Modules
 
 | Module | What | Depends on |
 |---|---|---|
 | `scheduler-core` | Solver, pre-checks, `HardConstraintValidator`, JSON loader, CLI. Plain Java 21, **no Spring, no DB**. | OR-Tools, Jackson |
-| `scheduler-app` *(Phase 1+)* | Spring Boot web app | `scheduler-core` |
+| `scheduler-app` | Spring Boot 4.2 web app: Thymeleaf + htmx + Bootstrap, Spring Security, JPA, Flyway, PostgreSQL 16 | `scheduler-core` |
+
+Spring Boot 4.2 is used instead of 3.x because the 3.x line stopped receiving free updates in June 2026.
+
+## Run the web app locally
+
+Requires Docker.
+
+```bash
+cp .env.example .env        # then set ADMIN_EMAIL and ADMIN_PASSWORD (10+ characters)
+docker compose up -d --build
+```
+
+| What | Where |
+|---|---|
+| App | http://localhost:8090 (log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`) |
+| Mailpit (all emails the app sends in dev) | http://localhost:8025 |
+| PostgreSQL | `localhost:5440`, database/user `scheduler` |
+
+Ports can be changed in `.env` (`APP_PORT`, `DB_PORT`).
+
+To run the app from the IDE instead: `docker compose up -d db mailpit`, then start `SchedulerApplication`
+with profile `dev` and the variables from `.env`.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First admin account, created on startup if it does not exist |
+| `APP_BASE_URL` | Public URL, used in invite and password links |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection |
+| `MAIL_MODE` | `smtp` (default) or `log` (print emails to the console) |
+| `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` | Outgoing mail (e.g. Brevo: `smtp-relay.brevo.com`, 587, auth + starttls) |
+| `COOKIE_SECURE` | `true` behind HTTPS |
+
+## Tests
+
+```bash
+mvn test
+```
+
+The web app tests start PostgreSQL in Docker with Testcontainers, so Docker must be running.
+Build with JDK 21–25 (`export JAVA_HOME=$(/usr/libexec/java_home -v 21)` on macOS).
 
 ## Run the Phase 0 solver
 
@@ -25,12 +67,6 @@ Other files, with an optional time limit in seconds:
 
 ```bash
 mvn -q -pl scheduler-core exec:java -Dexec.args="scheduler-core/sample-data/week-51-thursday-no-closer.json 30"
-```
-
-Run the tests:
-
-```bash
-mvn -pl scheduler-core test
 ```
 
 ### Week file format

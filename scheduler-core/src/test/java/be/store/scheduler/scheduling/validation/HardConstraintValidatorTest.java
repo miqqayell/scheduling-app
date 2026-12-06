@@ -20,9 +20,7 @@ import static be.store.scheduler.scheduling.TestData.slot;
 import static be.store.scheduler.scheduling.TestData.withOvertime;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The validator must catch every kind of broken rule, otherwise "the solver output passes it" proves nothing. */
 class HardConstraintValidatorTest {
-
     private final HardConstraintValidator validator = new HardConstraintValidator();
 
     private List<Violation.Rule> rules(SchedulingInput input, Assignment... assignments) {
@@ -73,7 +71,7 @@ class HardConstraintValidatorTest {
         List<ShiftData> shifts = new ArrayList<>();
         List<Assignment> assignments = new ArrayList<>();
         for (int d = 0; d < 4; d++) {
-            shifts.add(shift(d + "-Day", d, "09:00", "14:00", 0, 1)); // 4 × 5 h = 20 h, exactly the cap
+            shifts.add(shift(d + "-Day", d, "09:00", "14:00", 0, 1));
             assignments.add(a("e", d + "-Day"));
         }
         SchedulingInput atCap = new SchedulingInput(List.of(employee("e", allWeek())), shifts, List.of(), settings());

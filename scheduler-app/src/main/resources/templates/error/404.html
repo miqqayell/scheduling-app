@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{error.404.title})}"></head>
+<body>
+<main class="auth-page">
+    <div class="auth-card">
+        <div th:replace="~{fragments/layout :: brand}"></div>
+        <div class="card p-4 mt-4">
+            <h1 class="h4" th:text="#{error.404.title}">Error</h1>
+            <p class="text-body-secondary" th:text="#{error.404.body}"></p>
+            <a class="btn btn-primary w-100" th:href="@{/}" th:text="#{error.home}">Start page</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,13 +1,6 @@
 package be.store.scheduler.scheduling.validation;
 
-/**
- * One broken hard rule in a schedule.
- *
- * @param employeeId null for shift-level rules (staffing, skills)
- * @param shiftId    null for week-level rules (weekly hours, consecutive days)
- */
 public record Violation(Rule rule, String employeeId, String shiftId, String message) {
-
     public enum Rule {
         UNKNOWN_REFERENCE(false),
         DUPLICATE_ASSIGNMENT(false),
@@ -31,7 +24,6 @@ public record Violation(Rule rule, String employeeId, String shiftId, String mes
             this.employeeLevel = employeeLevel;
         }
 
-        /** True for rules about one person's week (hours, rest, overlap...), false for shift coverage rules. */
         public boolean employeeLevel() {
             return employeeLevel;
         }

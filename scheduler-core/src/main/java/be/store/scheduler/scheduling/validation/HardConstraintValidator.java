@@ -21,14 +21,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-/**
- * Checks any schedule, made by the solver or by hand, against every hard rule.
- *
- * <p>Written independently from the CP-SAT model on purpose: it is a second implementation of the same rules,
- * so tests can assert that every solver output passes it, and the web app can use it on manual edits.
- */
 public final class HardConstraintValidator {
-
     public List<Violation> validate(SchedulingInput input, List<Assignment> assignments) {
         List<Violation> violations = new ArrayList<>();
         Map<String, EmployeeData> employees = input.employeesById();

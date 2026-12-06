@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    password: ${DB_PASSWORD:scheduler-dev}
+  thymeleaf:
+    cache: false
+
+logging:
+  level:
+    be.store.scheduler: debug

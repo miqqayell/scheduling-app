@@ -14,16 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Phase 0 proof of concept: load one week from JSON, solve it, print the schedule and any diagnostics.
- *
- * <pre>
- * mvn -q -pl scheduler-core exec:java                                    # uses sample-data/week-51.json
- * mvn -q -pl scheduler-core exec:java -Dexec.args="path/to/week.json 30"  # custom file, 30 s time limit
- * </pre>
- */
 public final class SolverCli {
-
     private SolverCli() {
     }
 
@@ -60,7 +51,6 @@ public final class SolverCli {
         new SchedulePrinter(out).print(input, result, violations);
     }
 
-    /** Jackson messages include a long source excerpt; the first line says what is wrong and where. */
     private static String firstLine(String message) {
         if (message == null) {
             return "unknown error";
