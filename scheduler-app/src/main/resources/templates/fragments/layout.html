@@ -68,5 +68,11 @@
     </a>
 </nav>
 
+<div th:fragment="flash" th:if="${flashKey != null}" class="alert" th:classappend="|alert-${flashType}|"
+     role="status" th:text="#{${flashKey}(${flashArg})}">Message</div>
+
+<span th:fragment="skillBadge(code, text, title)" class="skill-badge" th:classappend="|skill-${code}|"
+      th:title="${title}" th:text="${text}">Open</span>
+
 </body>
 </html>

@@ -3,7 +3,7 @@
 Weekly staff scheduler for a convenience store. Students enter availability; a **constraint solver
 (Google OR-Tools CP-SAT)** builds a schedule that is guaranteed to respect the store's hard rules.
 
-> Status: **Phase 1 – skeleton & auth.** Login, invite link, forgot password, privacy note, empty dashboards.
+> Status: **Phase 2 – admin setup.** Login and invites, employees & skills, shift templates, store rules. Availability and scheduling come next.
 
 ## Modules
 

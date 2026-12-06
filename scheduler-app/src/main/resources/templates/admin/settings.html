@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{nav.settings})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <h1 class="h3 mb-1" th:text="#{nav.settings}">Settings</h1>
+        <p class="text-body-secondary" th:text="#{settings.subtitle}"></p>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <form th:action="@{/admin/settings}" th:object="${form}" method="post" novalidate>
+            <div class="alert alert-danger py-2" th:if="${#fields.hasErrors('*')}" th:text="#{settings.hasErrors}"></div>
+            <div class="row g-4">
+                <div class="col-xl-6">
+                    <div class="panel">
+                        <h2 class="h5" th:text="#{rules.title}">Rules the schedule must follow</h2>
+                        <div class="row g-3 mt-1">
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('defaultMaxHoursPerWeek', #{rules.maxWeek}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('maxHoursPerDay', #{rules.maxDay}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('maxShiftsPerDay', #{rules.maxShiftsDay}, '1', '')}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('minRestHours', #{rules.minRest}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('maxConsecutiveDays', #{rules.maxDaysInRow}, '1', #{unit.days})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('hoursWarning', #{settings.hoursWarning}, '0.5', #{unit.hours})}"></div>
+                        </div>
+                    </div>
+
+                    <div class="panel mt-4">
+                        <h2 class="h5" th:text="#{settings.store}">Store</h2>
+                        <div class="row g-3 mt-1">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="storeOpensAt" th:text="#{settings.opensAt}">Opens at</label>
+                                <input class="form-control" type="time" th:field="*{storeOpensAt}"
+                                       th:classappend="${#fields.hasErrors('storeOpensAt')} ? is-invalid">
+                                <div class="invalid-feedback" th:errors="*{storeOpensAt}"></div>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="storeClosesAt" th:text="#{settings.closesAt}">Closes at</label>
+                                <input class="form-control" type="time" th:field="*{storeClosesAt}"
+                                       th:classappend="${#fields.hasErrors('storeClosesAt')} ? is-invalid">
+                                <div class="invalid-feedback" th:errors="*{storeClosesAt}"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-6">
+                    <div class="panel">
+                        <h2 class="h5" th:text="#{settings.availability}">Availability</h2>
+                        <div class="row g-3 mt-1">
+                            <div class="col-sm-6">
+                                <label class="form-label" for="deadlineDay" th:text="#{settings.deadlineDay}">Deadline day</label>
+                                <select class="form-select" th:field="*{deadlineDay}">
+                                    <option th:each="d : ${weekDays}" th:value="${d}" th:text="#{'day.' + ${d}}">Wednesday</option>
+                                </select>
+                                <div class="form-text" th:text="#{settings.deadlineDay.hint}"></div>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="deadlineTime" th:text="#{settings.deadlineTime}">Deadline time</label>
+                                <input class="form-control" type="time" th:field="*{deadlineTime}"
+                                       th:classappend="${#fields.hasErrors('deadlineTime')} ? is-invalid">
+                                <div class="invalid-feedback" th:errors="*{deadlineTime}"></div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="reminderHoursBefore" th:text="#{rules.reminders}">Reminders</label>
+                                <input class="form-control" th:field="*{reminderHoursBefore}"
+                                       th:classappend="${#fields.hasErrors('reminderHoursBefore')} ? is-invalid">
+                                <div class="invalid-feedback" th:errors="*{reminderHoursBefore}"></div>
+                                <div class="form-text" th:text="#{settings.reminders.hint}"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel mt-4">
+                        <h2 class="h5" th:text="#{settings.solver}">Schedule generator</h2>
+                        <p class="small text-body-secondary" th:text="#{settings.solver.hint}"></p>
+                        <div class="row g-3">
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('solverTimeLimitSeconds', #{settings.timeLimit}, '1', #{unit.seconds})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('weightMinHoursShortfall', #{settings.weight.minHours}, '1', '')}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('weightFairnessDeviation', #{settings.weight.fairness}, '1', '')}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('weightPreferredSlot', #{settings.weight.preferred}, '1', '')}"></div>
+                        </div>
+                    </div>
+
+                    <div class="panel mt-4">
+                        <h2 class="h5" th:text="#{settings.privacy}">Privacy</h2>
+                        <div class="row g-3 mt-1">
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('retentionDays', #{settings.retentionDays}, '1', #{unit.days})}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg mt-4" th:text="#{action.save}">Save</button>
+        </form>
+    </main>
+</div>
+
+</body>
+</html>

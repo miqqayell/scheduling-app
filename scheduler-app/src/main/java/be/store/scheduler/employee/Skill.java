@@ -23,6 +23,9 @@ public class Skill {
     @Column(nullable = false, length = 80)
     private String label;
 
+    @Column(name = "short_label", nullable = false, length = 30)
+    private String shortLabel;
+
     @Column(nullable = false, length = 2)
     private String letter;
 
@@ -32,9 +35,10 @@ public class Skill {
     protected Skill() {
     }
 
-    public Skill(String code, String label, String letter) {
+    public Skill(String code, String label, String shortLabel, String letter) {
         this.code = code;
         this.label = label;
+        this.shortLabel = shortLabel;
         this.letter = letter;
     }
 
@@ -48,6 +52,10 @@ public class Skill {
 
     public String getLabel() {
         return label;
+    }
+
+    public String getShortLabel() {
+        return shortLabel;
     }
 
     public String getLetter() {

@@ -13,7 +13,9 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -114,6 +116,30 @@ public class Employee {
         deactivatedAt = when;
     }
 
+    public void reactivate() {
+        active = true;
+        deactivatedAt = null;
+    }
+
+    public void updateDetails(String firstName, String lastName, String email, Role role) {
+        this.firstName = firstName.trim();
+        this.lastName = lastName.trim();
+        this.email = normalizeEmail(email);
+        this.role = role;
+    }
+
+    public void replaceSkills(Set<Skill> newSkills) {
+        skills.clear();
+        skills.addAll(newSkills);
+    }
+
+    public EmployeeStatus status() {
+        if (!active) {
+            return EmployeeStatus.DEACTIVATED;
+        }
+        return passwordHash == null ? EmployeeStatus.INVITE_SENT : EmployeeStatus.ACTIVE;
+    }
+
     public Long getId() {
         return id;
     }
@@ -180,5 +206,9 @@ public class Employee {
 
     public Set<Skill> getSkills() {
         return skills;
+    }
+
+    public List<Skill> sortedSkills() {
+        return skills.stream().sorted(Comparator.comparing(Skill::getId)).toList();
     }
 }

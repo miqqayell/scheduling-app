@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{nav.employees})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <div class="page-header">
+            <div>
+                <h1 class="h3 mb-1" th:text="#{nav.employees}">Employees &amp; skills</h1>
+                <p class="text-body-secondary mb-0" th:text="#{employees.subtitle(${employees.size()})}"></p>
+            </div>
+        </div>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div class="row g-4">
+            <div class="col-xl-8">
+                <div class="panel p-0 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table employee-table mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th th:text="#{employees.col.name}">Name</th>
+                                <th th:text="#{employees.col.role}">Role</th>
+                                <th th:text="#{employees.col.skills}">Skills</th>
+                                <th class="text-end" th:text="#{employees.col.maxHours}">Max h/week</th>
+                                <th th:text="#{employees.col.status}">Status</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="e : ${employees}" th:classappend="${!e.active} ? inactive">
+                                <td>
+                                    <a th:href="@{/admin/employees/{id}(id=${e.id})}" class="fw-semibold text-decoration-none"
+                                       th:text="${e.fullName()}">Name</a>
+                                    <span th:if="${e.coreStaff}" class="badge text-bg-light border ms-1" th:text="#{employees.core}">core</span>
+                                    <div class="small text-body-secondary" th:text="${e.email}">email</div>
+                                </td>
+                                <td th:text="#{'role.' + ${e.role}}">Student</td>
+                                <td>
+                                    <th:block th:each="s : ${e.sortedSkills()}">
+                                        <span th:replace="~{fragments/layout :: skillBadge(${s.code}, ${s.shortLabel}, ${s.label})}"></span>
+                                    </th:block>
+                                    <span th:if="${e.skills.isEmpty()}" class="text-body-secondary small">–</span>
+                                </td>
+                                <td class="text-end"
+                                    th:text="${@hours.format(e.maxMinutesPerWeek != null ? e.maxMinutesPerWeek : defaultMaxMinutes)}">20 h</td>
+                                <td>
+                                    <span class="status-badge" th:classappend="|status-${e.status()}|"
+                                          th:text="#{'status.' + ${e.status()}}">Active</span>
+                                </td>
+                                <td>
+                                    <div class="row-actions">
+                                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/employees/{id}(id=${e.id})}"
+                                           th:text="#{action.edit}">Edit</a>
+                                        <form th:if="${e.status().name() == 'INVITE_SENT'}" method="post"
+                                              th:action="@{/admin/employees/{id}/resend-invite(id=${e.id})}">
+                                            <button class="btn btn-sm btn-outline-primary" type="submit"
+                                                    th:text="#{action.resendInvite}">Resend invite</button>
+                                        </form>
+                                        <form th:if="${e.active}" method="post"
+                                              th:action="@{/admin/employees/{id}/deactivate(id=${e.id})}"
+                                              th:attr="hx-confirm=#{employees.confirmDeactivate(${e.fullName()})}">
+                                            <button class="btn btn-sm btn-outline-danger" type="submit"
+                                                    th:text="#{action.deactivate}">Deactivate</button>
+                                        </form>
+                                        <form th:unless="${e.active}" method="post"
+                                              th:action="@{/admin/employees/{id}/reactivate(id=${e.id})}">
+                                            <button class="btn btn-sm btn-outline-secondary" type="submit"
+                                                    th:text="#{action.reactivate}">Reactivate</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel mt-4">
+                    <h2 class="h5" th:text="#{skills.title}">Skills</h2>
+                    <p class="text-body-secondary small" th:text="#{skills.subtitle}"></p>
+                    <div class="mb-3">
+                        <span th:each="s : ${skills}">
+                            <span th:replace="~{fragments/layout :: skillBadge(${s.code}, |${s.letter} · ${s.label}|, ${s.code})}"></span>
+                        </span>
+                    </div>
+                    <form th:action="@{/admin/skills}" th:object="${skillForm}" method="post" class="row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label small" for="label" th:text="#{skills.label}">Name</label>
+                            <input class="form-control" th:field="*{label}" maxlength="80"
+                                   th:placeholder="#{skills.label.placeholder}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small" for="shortLabel" th:text="#{skills.shortLabel}">Short name</label>
+                            <input class="form-control" th:field="*{shortLabel}" maxlength="30">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small" for="letter" th:text="#{skills.letter}">Letter</label>
+                            <input class="form-control" th:field="*{letter}" maxlength="2">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-outline-primary w-100" th:text="#{skills.add}">Add skill</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-xl-4">
+                <div class="panel">
+                    <h2 class="h5 mb-3" th:text="#{employees.add.title}">Add employee</h2>
+                    <form th:action="@{/admin/employees}" th:object="${form}" method="post" novalidate>
+                        <div th:replace="~{admin/employee-fields :: fields}"></div>
+                        <button type="submit" class="btn btn-primary w-100 mt-2" th:text="#{employees.add.submit}">
+                            Save &amp; send invite email
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

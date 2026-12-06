@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{nav.templates})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <div class="page-header">
+            <div>
+                <h1 class="h3 mb-1" th:text="#{templates.title}">Shift templates &amp; rules</h1>
+                <p class="text-body-secondary mb-0" th:text="#{templates.subtitle}"></p>
+            </div>
+            <a class="btn btn-primary" th:href="@{/admin/templates/new}" th:text="#{templates.add}">+ Add shift</a>
+        </div>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div class="row g-4">
+            <div class="col-xl-7">
+                <div class="empty-state" th:if="${templates.isEmpty()}" th:text="#{templates.empty}"></div>
+
+                <div class="panel template-card" th:each="t : ${templates}">
+                    <div>
+                        <div class="fw-semibold" th:text="${t.name()}">Closing</div>
+                        <div class="template-time">
+                            <span th:text="|${#temporals.format(t.startTime(), 'HH:mm')}–${#temporals.format(t.endTime(), 'HH:mm')}|">17:00–22:00</span>
+                            <span th:if="${t.crossesMidnight()}" class="small text-body-secondary" th:text="#{templates.nextDay}">(next day)</span>
+                        </div>
+                        <div class="small text-body-secondary">
+                            <span th:text="${t.everyDay()} ? #{templates.everyDay} : ${t.daysLabel()}">Every day</span>
+                            ·
+                            <span th:text="${t.minStaff() == t.maxStaff()} ? #{templates.people.exact(${t.minStaff()})} : #{templates.people.range(${t.minStaff()}, ${t.maxStaff()})}">2–3 people</span>
+                            ·
+                            <span th:text="${@hours.format(t.durationMinutes())}">5 h</span>
+                        </div>
+                        <div class="mt-2" th:unless="${t.requirements().isEmpty()}">
+                            <span class="small text-body-secondary me-1" th:text="#{templates.mustInclude}">Must include</span>
+                            <th:block th:each="r : ${t.requirements()}">
+                                <span th:replace="~{fragments/layout :: skillBadge(${r.skillCode()}, |${r.count()} × ${r.shortLabel()}|, ${r.skillLabel()})}"></span>
+                            </th:block>
+                        </div>
+                    </div>
+                    <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/templates/{id}(id=${t.id()})}"
+                       th:text="#{action.edit}">Edit</a>
+                </div>
+            </div>
+
+            <div class="col-xl-5">
+                <div class="panel">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h2 class="h5" th:text="#{rules.title}">Rules the schedule must follow</h2>
+                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/settings}" th:text="#{action.edit}">Edit</a>
+                    </div>
+                    <dl class="rules-list mb-0 mt-2">
+                        <dt th:text="#{rules.maxWeek}">Max hours per student per week</dt>
+                        <dd th:text="${@hours.format(settings.defaultMaxMinutesPerWeek)}">20 h</dd>
+                        <dt th:text="#{rules.maxDay}">Max hours per day</dt>
+                        <dd th:text="${@hours.format(settings.maxMinutesPerDay)}">9 h</dd>
+                        <dt th:text="#{rules.maxShiftsDay}">Max shifts per day</dt>
+                        <dd th:text="${settings.maxShiftsPerDay}">2</dd>
+                        <dt th:text="#{rules.minRest}">Minimum rest between days</dt>
+                        <dd th:text="${@hours.format(settings.minRestMinutes)}">11 h</dd>
+                        <dt th:text="#{rules.maxDaysInRow}">Max days in a row</dt>
+                        <dd th:text="${settings.maxConsecutiveDays}">5</dd>
+                        <dt th:text="#{rules.deadline}">Availability deadline</dt>
+                        <dd th:text="#{rules.deadline.value(${#messages.msg('day.' + settings.availabilityDeadlineDay)}, ${#temporals.format(settings.availabilityDeadlineTime, 'HH:mm')})}">Wednesday 20:00, the week before</dd>
+                        <dt th:text="#{rules.reminders}">Reminders before the deadline</dt>
+                        <dd th:text="#{rules.reminders.value(${#strings.replace(settings.reminderHoursBefore, ',', ' h + ')})}">48 h + 24 h</dd>
+                        <dt th:text="#{rules.openingHours}">Store opening hours</dt>
+                        <dd th:text="|${#temporals.format(settings.storeOpensAt, 'HH:mm')}–${#temporals.format(settings.storeClosesAt, 'HH:mm')}|">07:00–22:00</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

@@ -5,8 +5,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.List;
 
 @Entity
 @Table(name = "store_settings")
@@ -59,10 +62,53 @@ public class StoreSettings {
     @Column(name = "retention_days", nullable = false)
     private int retentionDays;
 
+    @Column(name = "availability_deadline_day", nullable = false)
+    private int availabilityDeadlineDay;
+
+    @Column(name = "availability_deadline_time", nullable = false)
+    private LocalTime availabilityDeadlineTime;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
     protected StoreSettings() {
+    }
+
+    public void update(SettingsForm f, Instant now) {
+        defaultMaxMinutesPerWeek = minutes(f.getDefaultMaxHoursPerWeek());
+        maxMinutesPerDay = minutes(f.getMaxHoursPerDay());
+        maxShiftsPerDay = f.getMaxShiftsPerDay();
+        minRestMinutes = minutes(f.getMinRestHours());
+        maxConsecutiveDays = f.getMaxConsecutiveDays();
+        solverTimeLimitSeconds = f.getSolverTimeLimitSeconds();
+        hoursWarningMinutes = minutes(f.getHoursWarning());
+        storeOpensAt = f.getStoreOpensAt();
+        storeClosesAt = f.getStoreClosesAt();
+        reminderHoursBefore = f.normalizedReminders();
+        weightMinHoursShortfall = f.getWeightMinHoursShortfall();
+        weightFairnessDeviation = f.getWeightFairnessDeviation();
+        weightPreferredSlot = f.getWeightPreferredSlot();
+        retentionDays = f.getRetentionDays();
+        availabilityDeadlineDay = f.getDeadlineDay().getValue();
+        availabilityDeadlineTime = f.getDeadlineTime();
+        updatedAt = now;
+    }
+
+    private static int minutes(java.math.BigDecimal hours) {
+        return be.store.scheduler.employee.Hours.toMinutes(hours);
+    }
+
+    public DayOfWeek getAvailabilityDeadlineDay() {
+        return DayOfWeek.of(availabilityDeadlineDay);
+    }
+
+    public LocalTime getAvailabilityDeadlineTime() {
+        return availabilityDeadlineTime;
+    }
+
+    public List<Integer> reminderHours() {
+        return Arrays.stream(reminderHoursBefore.split(","))
+                .map(String::trim).filter(x -> !x.isEmpty()).map(Integer::valueOf).toList();
     }
 
     public Short getId() {

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(${employee.fullName()})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <a th:href="@{/admin/employees}" class="small text-decoration-none" th:text="#{employees.back}">← Back</a>
+        <div class="page-header mt-2">
+            <div>
+                <h1 class="h3 mb-1" th:text="${employee.fullName()}">Name</h1>
+                <span class="status-badge" th:classappend="|status-${employee.status()}|"
+                      th:text="#{'status.' + ${employee.status()}}">Active</span>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-7 col-xl-6">
+                <div class="panel">
+                    <form th:action="@{/admin/employees/{id}(id=${employee.id})}" th:object="${form}" method="post" novalidate>
+                        <div th:replace="~{admin/employee-fields :: fields}"></div>
+                        <button type="submit" class="btn btn-primary mt-3" th:text="#{action.save}">Save</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-lg-5 col-xl-4">
+                <div class="panel">
+                    <h2 class="h6" th:text="#{employees.account}">Account</h2>
+                    <p class="small text-body-secondary" th:if="${employee.status().name() == 'INVITE_SENT'}"
+                       th:text="#{employees.account.pending}"></p>
+                    <p class="small text-body-secondary" th:if="${employee.status().name() == 'ACTIVE'}"
+                       th:text="#{employees.account.active}"></p>
+                    <p class="small text-body-secondary" th:if="${employee.status().name() == 'DEACTIVATED'}"
+                       th:text="#{employees.account.deactivated}"></p>
+
+                    <div class="d-grid gap-2">
+                        <form th:if="${employee.status().name() == 'INVITE_SENT'}" method="post"
+                              th:action="@{/admin/employees/{id}/resend-invite(id=${employee.id})}">
+                            <button class="btn btn-outline-primary w-100" type="submit" th:text="#{action.resendInvite}">Resend invite</button>
+                        </form>
+                        <form th:if="${employee.status().name() == 'ACTIVE'}" method="post"
+                              th:action="@{/admin/employees/{id}/password-link(id=${employee.id})}">
+                            <button class="btn btn-outline-primary w-100" type="submit" th:text="#{action.passwordLink}">Send password reset link</button>
+                        </form>
+                        <form th:if="${employee.active}" method="post"
+                              th:action="@{/admin/employees/{id}/deactivate(id=${employee.id})}"
+                              th:attr="hx-confirm=#{employees.confirmDeactivate(${employee.fullName()})}">
+                            <button class="btn btn-outline-danger w-100" type="submit" th:text="#{action.deactivate}">Deactivate</button>
+                        </form>
+                        <form th:unless="${employee.active}" method="post"
+                              th:action="@{/admin/employees/{id}/reactivate(id=${employee.id})}">
+                            <button class="btn btn-outline-secondary w-100" type="submit" th:text="#{action.reactivate}">Reactivate</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

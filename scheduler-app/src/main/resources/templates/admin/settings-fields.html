@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<div th:fragment="number(field, label, step, unit)">
+    <label class="form-label" th:for="${field}" th:text="${label}">Label</label>
+    <div class="input-group" th:classappend="${#fields.hasErrors(field)} ? has-validation">
+        <input class="form-control" type="number" min="0" th:step="${step}" th:id="${field}" th:name="${field}"
+               th:value="*{__${field}__}" th:classappend="${#fields.hasErrors(field)} ? is-invalid">
+        <span class="input-group-text" th:if="${!#strings.isEmpty(unit)}" th:text="${unit}">h</span>
+        <div class="invalid-feedback" th:errors="*{__${field}__}"></div>
+    </div>
+</div>
+</body>
+</html>

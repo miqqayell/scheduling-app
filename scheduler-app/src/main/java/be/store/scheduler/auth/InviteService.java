@@ -53,6 +53,8 @@ public class InviteService {
         }
         Employee employee = new Employee(command.firstName(), command.lastName(), email, command.role(), Instant.now(clock));
         employee.setMaxMinutesPerWeek(command.maxMinutesPerWeek());
+        employee.setMinMinutesPerWeek(command.minMinutesPerWeek());
+        employee.setCoreStaff(command.coreStaff());
         for (String code : command.skillCodes()) {
             Skill skill = skills.findByCode(code).orElseThrow(() -> new NotFoundException("Unknown skill " + code));
             employee.getSkills().add(skill);

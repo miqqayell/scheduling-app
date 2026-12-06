@@ -48,6 +48,20 @@ public class PasswordResetService {
         audit.recordAs(employee, AuditAction.PASSWORD_RESET_REQUESTED, Target.of(employee), null, null);
     }
 
+    @Transactional
+    public void sendLinkOnBehalfOf(Employee employee) {
+        if (!employee.isActive()) {
+            return;
+        }
+        if (employee.isInvitePending()) {
+            mails.sendInvite(employee, tokens.issue(employee, TokenType.INVITE));
+            audit.record(AuditAction.INVITE_RESENT, Target.of(employee), null, null);
+            return;
+        }
+        mails.sendPasswordReset(employee, tokens.issue(employee, TokenType.PASSWORD_RESET));
+        audit.record(AuditAction.PASSWORD_RESET_REQUESTED, Target.of(employee), null, null);
+    }
+
     @Transactional(readOnly = true)
     public boolean isUsable(String rawToken) {
         return tokens.findUsable(rawToken, TokenType.PASSWORD_RESET).isPresent();
