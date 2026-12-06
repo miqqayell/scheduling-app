@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(${employee.fullName()})}"></head>
+<body>
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <a th:href="@{/admin/weeks}" class="small text-decoration-none" th:text="#{weeks.back}">← Back</a>
+        <h1 class="h3 mt-2 mb-1" th:text="#{availability.of(${employee.fullName()})}">Availability</h1>
+        <p class="text-body-secondary" th:text="#{availability.managerHint}"></p>
+        <div class="availability-admin">
+            <div th:replace="~{availability/month :: calendar}"></div>
+        </div>
+    </main>
+</div>
+<div id="sheet"></div>
+</body>
+</html>

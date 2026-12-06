@@ -3,7 +3,7 @@
 Weekly staff scheduler for a convenience store. Students enter availability; a **constraint solver
 (Google OR-Tools CP-SAT)** builds a schedule that is guaranteed to respect the store's hard rules.
 
-> Status: **Phase 2 – admin setup.** Login and invites, employees & skills, shift templates, store rules. Availability and scheduling come next.
+> Status: **Phase 3 – availability.** Store hours & coverage, students fill in a month calendar, manager sees who can work when. The schedule generator is next.
 
 ## Modules
 
@@ -26,6 +26,7 @@ docker compose up -d --build
 | What | Where |
 |---|---|
 | App | http://localhost:8090 (log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`) |
+| Demo team (dev only) | e.g. `nina.kowalski@demo.local`, password = `DEMO_PASSWORD` from `.env` |
 | Mailpit (all emails the app sends in dev) | http://localhost:8025 |
 | PostgreSQL | `localhost:5440`, database/user `scheduler` |
 

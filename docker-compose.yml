@@ -38,6 +38,7 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8090}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       TZ: Europe/Brussels
     ports:
       - "127.0.0.1:${APP_PORT:-8090}:8080"

@@ -7,3 +7,7 @@ spring:
 logging:
   level:
     be.store.scheduler: debug
+
+app:
+  demo:
+    password: ${DEMO_PASSWORD:}

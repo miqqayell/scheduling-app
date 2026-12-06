@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<div th:fragment="sheet" class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-head">
+            <strong th:text="${#temporals.format(date, 'EEEE d MMMM')}">Thursday 17 December</strong>
+            <button type="button" class="btn btn-link p-0" data-close-sheet th:text="#{action.close}">Close</button>
+        </div>
+        <p class="small text-body-secondary mb-2"
+           th:text="#{availability.storeOpen(${#temporals.format(dayHours.opensAt(), 'HH:mm')}, ${#temporals.format(dayHours.closesAt(), 'HH:mm')})}"></p>
+        <p class="small text-warning-emphasis mb-2" th:if="${dayHours.changed() and dayHours.note() != null}" th:text="${dayHours.note()}"></p>
+        <div th:if="${error != null}" class="alert alert-danger py-2 small" role="alert" th:text="#{${error}}"></div>
+
+        <div th:if="${!day.slots().isEmpty()}" class="sheet-current">
+            <div class="small text-body-secondary mb-1" th:text="#{availability.current}">You can work</div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span th:each="s : ${day.slots()}" class="time-chip" th:classappend="${s.preferred()} ? preferred">
+                    <span th:text="${#messages.msg('availability.slot.' + s.kind(), #temporals.format(s.start(), 'HH:mm'), #temporals.format(s.end(), 'HH:mm'))}">from 15:00</span>
+                    <span th:if="${s.preferred()}" class="pref-star" th:title="#{availability.preferred}">★</span>
+                    <form class="d-inline" method="post" th:action="@{|${base}/slot/${s.id()}/delete|}"
+                          th:attr="hx-post=@{|${base}/slot/${s.id()}/delete|}" hx-target="#calendar" hx-swap="outerHTML">
+                        <input type="hidden" name="date" th:value="${date}">
+                        <input type="hidden" name="month" th:value="${monthParam}">
+                        <button type="submit" class="chip-remove" th:attr="aria-label=#{availability.remove}">×</button>
+                    </form>
+                </span>
+                <form method="post" th:action="@{|${base}/day/${date}/unavailable|}"
+                      th:attr="hx-post=@{|${base}/day/${date}/unavailable|}" hx-target="#calendar" hx-swap="outerHTML">
+                    <input type="hidden" name="month" th:value="${monthParam}">
+                    <button type="submit" class="btn btn-link btn-sm p-0" th:text="#{availability.notAvailableDay}">Not available this day</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="sheet-flags">
+            <input type="hidden" name="month" th:value="${monthParam}">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="sheet-preferred" name="preferred" value="true"
+                       th:checked="${preferred == true}">
+                <label class="form-check-label" for="sheet-preferred" th:text="#{availability.preferToggle}">I prefer this time</label>
+                <div class="form-text mt-0" th:text="#{availability.preferToggle.hint}"></div>
+            </div>
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="sheet-repeat" name="repeat" value="true"
+                       th:checked="${repeat == true}">
+                <label class="form-check-label" for="sheet-repeat"
+                       th:text="#{availability.repeat(${#temporals.format(date, 'EEEE')})}">Repeat every Thursday</label>
+            </div>
+        </div>
+
+        <form method="post" class="mt-3" th:action="@{|${base}/day/${date}/all-day|}"
+              th:attr="hx-post=@{|${base}/day/${date}/all-day|}" hx-target="#calendar" hx-swap="outerHTML" hx-include="#sheet-flags">
+            <button type="submit" class="btn btn-outline-primary w-100" th:text="#{availability.allDay}">All day</button>
+        </form>
+
+        <form method="post" class="mt-3" th:action="@{|${base}/day/${date}|}"
+              th:attr="hx-post=@{|${base}/day/${date}|}" hx-target="#calendar" hx-swap="outerHTML" hx-include="#sheet-flags">
+            <div class="row g-2">
+                <div class="col-6">
+                    <label class="form-label small" for="sheet-start" th:text="#{availability.from}">From</label>
+                    <input class="form-control" type="time" step="60" id="sheet-start" name="start" required
+                           th:value="${start != null} ? ${#temporals.format(start, 'HH:mm')} : ''">
+                </div>
+                <div class="col-6">
+                    <label class="form-label small" for="sheet-end" th:text="#{availability.untilOptional}">Until (optional)</label>
+                    <input class="form-control" type="time" step="60" id="sheet-end" name="end"
+                           th:value="${end != null} ? ${#temporals.format(end, 'HH:mm')} : ''">
+                </div>
+            </div>
+            <div class="form-text" th:text="#{availability.untilHint(${#temporals.format(dayHours.closesAt(), 'HH:mm')})}"></div>
+            <button type="submit" class="btn btn-primary w-100 mt-3" th:text="#{availability.save}">Save</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>

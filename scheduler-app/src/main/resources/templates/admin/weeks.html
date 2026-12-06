@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{nav.weeks})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <h1 class="h3 mb-1" th:text="#{nav.weeks}">Week planning</h1>
+        <p class="text-body-secondary" th:text="#{weeks.subtitle}"></p>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div class="panel week-list-item" th:each="r : ${rows}">
+            <div>
+                <div class="fw-semibold">
+                    <span th:text="#{availability.week(${r.isoWeek()})}">Week 51</span>
+                    <span class="text-body-secondary fw-normal"
+                          th:text="|· ${#temporals.format(r.monday(), 'd MMM')} – ${#temporals.format(r.monday().plusDays(6), 'd MMM')}|"></span>
+                </div>
+                <div class="small text-body-secondary">
+                    <span th:text="#{weeks.submitted(${r.submitted()}, ${r.expected()})}">8 / 12 submitted</span>
+                    ·
+                    <span th:text="${r.deadlinePassed()} ? #{weeks.deadlinePassed} : #{weeks.deadline(${#temporals.format(r.deadline(), 'EEE d MMM, HH:mm')})}">deadline</span>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span th:if="${r.week() != null}" class="state-chip state-submitted"
+                      th:text="#{'week.status.' + ${r.week().status}}">Collecting</span>
+                <a th:if="${r.week() != null}" class="btn btn-sm btn-outline-primary"
+                   th:href="@{/admin/weeks/{id}(id=${r.week().id})}" th:text="#{weeks.open}">Open</a>
+                <form th:if="${r.week() == null}" th:action="@{/admin/weeks}" method="post">
+                    <input type="hidden" name="monday" th:value="${r.monday()}">
+                    <button type="submit" class="btn btn-sm btn-primary" th:text="#{weeks.create}">Start planning</button>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

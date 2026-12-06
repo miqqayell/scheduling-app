@@ -1,4 +1,4 @@
-package be.store.scheduler.shift;
+package be.store.scheduler.common;
 
 import org.junit.jupiter.api.Test;
 

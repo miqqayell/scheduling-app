@@ -26,23 +26,6 @@
                         </div>
                     </div>
 
-                    <div class="panel mt-4">
-                        <h2 class="h5" th:text="#{settings.store}">Store</h2>
-                        <div class="row g-3 mt-1">
-                            <div class="col-sm-6">
-                                <label class="form-label" for="storeOpensAt" th:text="#{settings.opensAt}">Opens at</label>
-                                <input class="form-control" type="time" th:field="*{storeOpensAt}"
-                                       th:classappend="${#fields.hasErrors('storeOpensAt')} ? is-invalid">
-                                <div class="invalid-feedback" th:errors="*{storeOpensAt}"></div>
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label" for="storeClosesAt" th:text="#{settings.closesAt}">Closes at</label>
-                                <input class="form-control" type="time" th:field="*{storeClosesAt}"
-                                       th:classappend="${#fields.hasErrors('storeClosesAt')} ? is-invalid">
-                                <div class="invalid-feedback" th:errors="*{storeClosesAt}"></div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
                 <div class="col-xl-6">
@@ -62,6 +45,7 @@
                                        th:classappend="${#fields.hasErrors('deadlineTime')} ? is-invalid">
                                 <div class="invalid-feedback" th:errors="*{deadlineTime}"></div>
                             </div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('availabilityWeeksAhead', #{settings.weeksAhead}, '1', #{unit.weeks})}"></div>
                             <div class="col-12">
                                 <label class="form-label" for="reminderHoursBefore" th:text="#{rules.reminders}">Reminders</label>
                                 <input class="form-control" th:field="*{reminderHoursBefore}"

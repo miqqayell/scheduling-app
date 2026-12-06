@@ -313,3 +313,466 @@ body {
     color: #64748b;
     margin: 1.5rem 0 .75rem;
 }
+
+.month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .75rem;
+}
+
+.week-card {
+    background: #fff;
+    border-radius: 1rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+.week-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.state-chip {
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .2rem .6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.state-submitted {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.state-open {
+    background: #ffedd5;
+    color: #9a3412;
+}
+
+.state-closed {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.deadline-banner {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+    border-radius: .6rem;
+    padding: .5rem .75rem;
+    font-size: .85rem;
+    margin-top: .75rem;
+}
+
+.day-list {
+    list-style: none;
+    padding: 0;
+    margin: .75rem 0 0;
+}
+
+.day-row {
+    display: grid;
+    grid-template-columns: 3.2rem 1fr 2.5rem;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem 0;
+    border-top: 1px solid #f1f5f9;
+}
+
+.day-row.past,
+.day-row.out-of-month {
+    opacity: .45;
+}
+
+.day-row.today .day-label strong {
+    color: var(--app-accent);
+}
+
+.day-label {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    font-size: .8rem;
+    color: #64748b;
+}
+
+.day-label strong {
+    font-size: 1.05rem;
+    color: #0f172a;
+}
+
+.day-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    align-items: center;
+}
+
+.time-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    background: #dcfce7;
+    color: #14532d;
+    border-radius: .5rem;
+    padding: .2rem .5rem;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.time-chip.preferred {
+    background: #bbf7d0;
+}
+
+.time-chip.empty {
+    background: transparent;
+    border: 1px dashed #cbd5e1;
+    color: #94a3b8;
+    font-weight: 400;
+}
+
+.pref-star {
+    color: #ca8a04;
+}
+
+.chip-remove {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0 .15rem;
+    line-height: 1;
+    font-size: 1rem;
+    opacity: .6;
+}
+
+.chip-remove:hover {
+    opacity: 1;
+}
+
+.hours-note {
+    font-size: .75rem;
+    color: #9a3412;
+}
+
+.add-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: var(--app-accent);
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.week-actions {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .35);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 1050;
+}
+
+.sheet {
+    background: #fff;
+    width: 100%;
+    max-width: 480px;
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: .25rem;
+}
+
+.quick-picks {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+@media (min-width: 768px) {
+    .sheet-backdrop {
+        align-items: center;
+    }
+
+    .sheet {
+        border-radius: 1.25rem;
+    }
+}
+
+.availability-admin {
+    max-width: 560px;
+}
+
+.matrix {
+    font-size: .85rem;
+}
+
+.matrix th,
+.matrix td {
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.matrix .time-chip {
+    font-size: .75rem;
+    margin-bottom: .2rem;
+}
+
+.matrix tr.missing td:first-child {
+    border-left: 3px solid #f97316;
+}
+
+.stat-tile {
+    background: #fff;
+    border-radius: 1rem;
+    padding: 1rem 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+    height: 100%;
+}
+
+.stat-tile .stat-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+}
+
+.stat-tile .stat-label {
+    color: #64748b;
+    font-size: .85rem;
+}
+
+.week-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.week-list-item + .week-list-item {
+    margin-top: .75rem;
+}
+
+.week-banner {
+    border-radius: .75rem;
+    padding: .6rem .8rem;
+    margin-bottom: .75rem;
+    font-size: .9rem;
+}
+
+.week-banner.is-open {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #7c2d12;
+}
+
+.week-banner.is-done {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #14532d;
+}
+
+.banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    align-items: flex-start;
+    margin-top: .35rem;
+}
+
+.banner-actions details summary {
+    cursor: pointer;
+    color: var(--app-accent);
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+    background: #fff;
+    border-radius: .75rem;
+    padding: 3px;
+}
+
+.cal-dow {
+    text-align: center;
+    font-size: .7rem;
+    color: #64748b;
+    padding: .25rem 0;
+}
+
+.cal-day {
+    min-height: 4.4rem;
+    border: 1px solid #eef2f7;
+    border-radius: .5rem;
+    background: #fff;
+    padding: .2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    text-align: left;
+    position: relative;
+    color: inherit;
+}
+
+.cal-day:not(:disabled):hover {
+    border-color: var(--app-accent);
+}
+
+.cal-day.today .cal-date {
+    background: var(--app-accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0 .35rem;
+    align-self: flex-start;
+}
+
+.cal-day.past,
+.cal-day.other-month {
+    opacity: .4;
+}
+
+.cal-day.locked:not(.past):not(.other-month) {
+    background: #f8fafc;
+}
+
+.cal-date {
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.cal-slot {
+    display: block;
+    background: #dcfce7;
+    color: #14532d;
+    border-radius: .3rem;
+    font-size: .66rem;
+    line-height: 1.15;
+    padding: .1rem .2rem;
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.cal-slot.preferred {
+    background: #bbf7d0;
+    box-shadow: inset 2px 0 0 #ca8a04;
+}
+
+.cal-flag {
+    position: absolute;
+    top: .15rem;
+    right: .3rem;
+    font-size: .7rem;
+    font-weight: 700;
+    color: #c2410c;
+}
+
+.sheet-current {
+    background: #f8fafc;
+    border-radius: .6rem;
+    padding: .5rem .6rem;
+    margin-bottom: .75rem;
+}
+
+@media (min-width: 768px) {
+    .cal-day {
+        min-height: 5.5rem;
+        padding: .35rem;
+    }
+
+    .cal-slot {
+        font-size: .78rem;
+    }
+}
+
+.student-topbar {
+    display: none;
+}
+
+@media (min-width: 992px) {
+    .student-page {
+        max-width: 1100px;
+        padding: 0 2rem 3rem;
+    }
+
+    .student-topbar {
+        display: flex;
+        align-items: center;
+        gap: 2rem;
+        padding: 1rem 0;
+        margin-bottom: 1.25rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .student-topnav {
+        display: flex;
+        gap: .25rem;
+    }
+
+    .student-topnav a {
+        padding: .4rem .9rem;
+        border-radius: .5rem;
+        color: #374151;
+        text-decoration: none;
+    }
+
+    .student-topnav a.active {
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+        font-weight: 600;
+    }
+
+    .student-topbar-user {
+        margin-left: auto;
+    }
+
+    .student-tabs {
+        display: none;
+    }
+
+    .student-page .week-banner,
+    .student-page .empty-state {
+        max-width: 640px;
+    }
+
+    .student-page .cal-day {
+        min-height: 6.5rem;
+        padding: .45rem;
+    }
+
+    .student-page .cal-date {
+        font-size: .95rem;
+    }
+
+    .student-page .cal-slot {
+        font-size: .82rem;
+        padding: .15rem .35rem;
+    }
+
+    .student-page .cal-dow {
+        font-size: .8rem;
+    }
+}

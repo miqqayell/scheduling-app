@@ -60,12 +60,9 @@ public class SettingsForm {
     private BigDecimal hoursWarning;
 
     @NotNull(message = "{validation.required}")
-    @DateTimeFormat(pattern = "HH:mm")
-    private LocalTime storeOpensAt;
-
-    @NotNull(message = "{validation.required}")
-    @DateTimeFormat(pattern = "HH:mm")
-    private LocalTime storeClosesAt;
+    @Min(value = 1, message = "{validation.weeksAhead.range}")
+    @Max(value = 12, message = "{validation.weeksAhead.range}")
+    private Integer availabilityWeeksAhead;
 
     @NotNull(message = "{validation.required}")
     @Min(value = 5, message = "{validation.solverTime.range}")
@@ -103,8 +100,7 @@ public class SettingsForm {
         f.deadlineTime = s.getAvailabilityDeadlineTime();
         f.reminderHoursBefore = s.getReminderHoursBefore().replace(",", ", ");
         f.hoursWarning = Hours.fromMinutes(s.getHoursWarningMinutes());
-        f.storeOpensAt = s.getStoreOpensAt();
-        f.storeClosesAt = s.getStoreClosesAt();
+        f.availabilityWeeksAhead = s.getAvailabilityWeeksAhead();
         f.solverTimeLimitSeconds = s.getSolverTimeLimitSeconds();
         f.weightMinHoursShortfall = s.getWeightMinHoursShortfall();
         f.weightFairnessDeviation = s.getWeightFairnessDeviation();
@@ -191,20 +187,12 @@ public class SettingsForm {
         this.hoursWarning = v;
     }
 
-    public LocalTime getStoreOpensAt() {
-        return storeOpensAt;
+    public Integer getAvailabilityWeeksAhead() {
+        return availabilityWeeksAhead;
     }
 
-    public void setStoreOpensAt(LocalTime v) {
-        this.storeOpensAt = v;
-    }
-
-    public LocalTime getStoreClosesAt() {
-        return storeClosesAt;
-    }
-
-    public void setStoreClosesAt(LocalTime v) {
-        this.storeClosesAt = v;
+    public void setAvailabilityWeeksAhead(Integer v) {
+        this.availabilityWeeksAhead = v;
     }
 
     public Integer getSolverTimeLimitSeconds() {

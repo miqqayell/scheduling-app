@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<th:block th:fragment="tiles">
+    <div class="row g-3">
+        <div class="col-sm-6 col-xl-4">
+            <div class="stat-tile">
+                <div class="stat-label" th:text="#{stats.submitted}">Availability submitted</div>
+                <div class="stat-value" th:text="|${matrix.submittedCount()} / ${matrix.expectedCount()}|">28 / 34</div>
+                <div class="small text-body-secondary" th:if="${!matrix.missing().isEmpty()}"
+                     th:text="#{stats.missing(${matrix.missing().size()})}">6 still missing</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <div class="stat-tile">
+                <div class="stat-label" th:text="#{stats.canOpen}">Can open</div>
+                <div class="stat-value" th:text="${matrix.canOpen()}">5</div>
+                <div class="small text-body-secondary" th:text="#{stats.availableThisWeek}">available this week</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <div class="stat-tile">
+                <div class="stat-label" th:text="#{stats.canClose}">Can close</div>
+                <div class="stat-value" th:text="${matrix.canClose()}">4</div>
+                <div class="small text-body-secondary" th:text="#{stats.availableThisWeek}">available this week</div>
+            </div>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

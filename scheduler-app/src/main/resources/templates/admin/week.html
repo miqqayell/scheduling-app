@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{availability.week(${week.isoWeek()})})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main admin-main-wide">
+        <a th:href="@{/admin/weeks}" class="small text-decoration-none" th:text="#{weeks.back}">← Back</a>
+        <div class="page-header mt-2">
+            <div>
+                <h1 class="h3 mb-1"
+                    th:text="|#{availability.week(${week.isoWeek()})} · ${#temporals.format(week.weekStart, 'd MMM')} – ${#temporals.format(week.weekEnd(), 'd MMM yyyy')}|">Week 51</h1>
+                <div class="text-body-secondary">
+                    <span th:text="#{'week.status.' + ${week.status}}">Collecting availability</span> ·
+                    <span th:text="${deadlinePassed} ? #{weeks.deadlinePassed} : #{weeks.deadline(${#temporals.format(deadline, 'EEE d MMM, HH:mm')})}"></span>
+                </div>
+            </div>
+            <button type="button" class="btn btn-primary" disabled th:title="#{week.generate.soon}" th:text="#{week.generate}">Generate schedule</button>
+        </div>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div th:replace="~{admin/week-stats :: tiles}"></div>
+
+        <div class="panel mt-4 p-0 overflow-hidden">
+            <div class="p-3 pb-0">
+                <h2 class="h5" th:text="#{week.matrix.title}">Availability</h2>
+                <p class="small text-body-secondary mb-2" th:text="#{week.matrix.hint}"></p>
+            </div>
+            <div class="table-responsive">
+                <table class="table matrix mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th th:text="#{employees.col.name}">Name</th>
+                        <th th:each="d : ${matrix.days()}">
+                            <div th:text="${#temporals.format(d.date(), 'EEE d')}">Mon 14</div>
+                            <div class="small fw-normal" th:classappend="${d.changed()} ? 'text-warning-emphasis fw-semibold' : 'text-body-secondary'"
+                                 th:text="|${#temporals.format(d.opensAt(), 'HH:mm')}–${#temporals.format(d.closesAt(), 'HH:mm')}|">05:30–21:00</div>
+                        </th>
+                        <th class="text-end" th:text="#{week.matrix.hours}">Hours</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="row : ${matrix.rows()}" th:classappend="${!row.submitted() and row.role().name() != 'ADMIN'} ? missing">
+                        <td>
+                            <a class="fw-semibold text-decoration-none" th:href="@{/admin/availability/{id}(id=${row.employeeId()},month=${#temporals.format(week.weekStart, 'yyyy-MM')})}"
+                               th:text="${row.name()}">Name</a>
+                            <div>
+                                <th:block th:each="s : ${row.skills()}">
+                                    <span th:replace="~{fragments/layout :: skillBadge(${s.code}, ${s.letter}, ${s.label})}"></span>
+                                </th:block>
+                            </div>
+                            <div class="small" th:if="${!row.submitted() and row.role().name() != 'ADMIN'}">
+                                <span class="text-warning-emphasis" th:text="#{week.matrix.missing}">not submitted</span>
+                            </div>
+                            <div class="small text-body-secondary text-wrap" th:if="${row.note() != null}" th:text="|“${row.note()}”|"></div>
+                        </td>
+                        <td th:each="d : ${matrix.days()}">
+                            <div th:each="s : ${row.slots().get(d.date())}" class="time-chip" th:classappend="${s.preferred()} ? preferred">
+                                <span th:text="${s.allDay()} ? #{availability.allDay} : |${#temporals.format(s.start(), 'HH:mm')}–${#temporals.format(s.end(), 'HH:mm')}|"></span>
+                                <span th:if="${s.preferred()}" class="pref-star">★</span>
+                            </div>
+                            <span th:if="${row.slots().get(d.date()).isEmpty()}" class="text-body-tertiary">–</span>
+                        </td>
+                        <td class="text-end" th:text="${@hours.format(row.availableMinutes())}">20 h</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel mt-4">
+            <h2 class="h5" th:text="#{week.days.title}">Opening times this week</h2>
+            <p class="small text-body-secondary" th:text="#{week.days.hint}"></p>
+            <div class="row g-2 align-items-end border-top py-2" th:each="d : ${matrix.days()}">
+                <div class="col-md-2 fw-semibold" th:text="${#temporals.format(d.date(), 'EEEE d')}">Monday 14</div>
+                <form class="col-md-8 row g-2 align-items-end" method="post"
+                      th:action="@{/admin/weeks/{id}/days/{date}(id=${week.id},date=${d.date()})}">
+                    <div class="col-3">
+                        <input class="form-control form-control-sm" type="time" step="900" name="opensAt"
+                               th:value="${#temporals.format(d.opensAt(), 'HH:mm')}" th:attr="aria-label=#{coverage.opens}">
+                    </div>
+                    <div class="col-3">
+                        <input class="form-control form-control-sm" type="time" step="900" name="closesAt"
+                               th:value="${#temporals.format(d.closesAt(), 'HH:mm')}" th:attr="aria-label=#{coverage.closes}">
+                    </div>
+                    <div class="col-4">
+                        <input class="form-control form-control-sm" name="note" maxlength="200" th:value="${d.note()}"
+                               th:placeholder="#{week.days.note}">
+                    </div>
+                    <div class="col-2">
+                        <button type="submit" class="btn btn-sm btn-outline-primary w-100" th:text="#{action.save}">Save</button>
+                    </div>
+                </form>
+                <div class="col-md-2">
+                    <form th:if="${d.changed()}" method="post"
+                          th:action="@{/admin/weeks/{id}/days/{date}/reset(id=${week.id},date=${d.date()})}">
+                        <button type="submit" class="btn btn-sm btn-link" th:text="#{week.days.reset}">Back to normal</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

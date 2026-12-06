@@ -29,8 +29,8 @@
     <ul class="nav flex-column">
         <li><a class="nav-link" th:href="@{/admin}" th:classappend="${currentPath == '/admin'} ? active" th:text="#{nav.overview}">Overview</a></li>
         <li><a class="nav-link" th:href="@{/admin/weeks}" th:classappend="${#strings.startsWith(currentPath, '/admin/weeks')} ? active" th:text="#{nav.weeks}">Week planning</a></li>
-        <li><a class="nav-link" th:href="@{/admin/employees}" th:classappend="${#strings.startsWith(currentPath, '/admin/employees')} ? active" th:text="#{nav.employees}">Employees</a></li>
-        <li><a class="nav-link" th:href="@{/admin/templates}" th:classappend="${#strings.startsWith(currentPath, '/admin/templates')} ? active" th:text="#{nav.templates}">Shift templates</a></li>
+        <li><a class="nav-link" th:href="@{/admin/employees}" th:classappend="${#strings.startsWith(currentPath, '/admin/employees') or #strings.startsWith(currentPath, '/admin/availability')} ? active" th:text="#{nav.employees}">Employees</a></li>
+        <li><a class="nav-link" th:href="@{/admin/coverage}" th:classappend="${#strings.startsWith(currentPath, '/admin/coverage')} ? active" th:text="#{nav.coverage}">Store hours &amp; coverage</a></li>
         <li><a class="nav-link" th:href="@{/admin/overtime}" th:classappend="${#strings.startsWith(currentPath, '/admin/overtime')} ? active" th:text="#{nav.overtime}">Overtime</a></li>
         <li><a class="nav-link" th:href="@{/admin/log}" th:classappend="${#strings.startsWith(currentPath, '/admin/log')} ? active" th:text="#{nav.log}">Change log</a></li>
         <li><a class="nav-link" th:href="@{/admin/settings}" th:classappend="${#strings.startsWith(currentPath, '/admin/settings')} ? active" th:text="#{nav.settings}">Settings</a></li>
@@ -43,14 +43,28 @@
     </div>
 </nav>
 
-<header th:fragment="studentHeader(subtitle)" class="student-header">
-    <div>
-        <div class="text-body-secondary small" th:text="#{student.greeting(${currentUser.firstName()})}">Hi</div>
-        <h1 class="h4 mb-0" th:text="${subtitle}">Title</h1>
+<header th:fragment="studentHeader(subtitle)" class="student-header-wrap">
+    <div class="student-topbar">
+        <a class="brand brand-small" th:href="@{/}">
+            <img th:src="@{/img/logo.svg}" alt="" width="28" height="28">
+            <span th:text="#{app.name}">Store Schedule</span>
+        </a>
+        <nav class="student-topnav">
+            <a th:href="@{/availability}" th:classappend="${currentPath == '/availability'} ? active" th:text="#{nav.availability}">Availability</a>
+            <a th:href="@{/my-shifts}" th:classappend="${currentPath == '/my-shifts'} ? active" th:text="#{nav.myShifts}">My shifts</a>
+            <a th:href="@{/notifications}" th:classappend="${currentPath == '/notifications'} ? active" th:text="#{nav.alerts}">Alerts</a>
+        </nav>
+        <span class="student-topbar-user small text-body-secondary" th:text="${currentUser.shortName()}">Name</span>
     </div>
-    <form th:action="@{/logout}" method="post">
-        <button type="submit" class="btn btn-outline-secondary btn-sm" th:text="#{nav.logout}">Log out</button>
-    </form>
+    <div class="student-header">
+        <div>
+            <div class="text-body-secondary small" th:text="#{student.greeting(${currentUser.firstName()})}">Hi</div>
+            <h1 class="h4 mb-0" th:text="${subtitle}">Title</h1>
+        </div>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-outline-secondary btn-sm" th:text="#{nav.logout}">Log out</button>
+        </form>
+    </div>
 </header>
 
 <nav th:fragment="studentTabs" class="student-tabs">

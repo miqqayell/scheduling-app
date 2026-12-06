@@ -1,4 +1,4 @@
-package be.store.scheduler.shift;
+package be.store.scheduler.common;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;

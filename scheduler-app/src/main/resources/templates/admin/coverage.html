@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{nav.coverage})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <div class="page-header">
+            <div>
+                <h1 class="h3 mb-1" th:text="#{nav.coverage}">Store hours &amp; coverage</h1>
+                <p class="text-body-secondary mb-0" th:text="#{coverage.subtitle}"></p>
+            </div>
+        </div>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div class="row g-4">
+            <div class="col-xl-6">
+                <div class="panel">
+                    <h2 class="h5" th:text="#{coverage.hours.title}">Store hours</h2>
+                    <p class="small text-body-secondary" th:text="#{coverage.hours.hint}"></p>
+                    <form th:action="@{/admin/coverage/hours}" th:object="${hoursForm}" method="post" novalidate>
+                        <div class="row g-2 align-items-center mb-2" th:each="d, st : *{days}">
+                            <input type="hidden" th:field="*{days[__${st.index}__].day}">
+                            <div class="col-4 fw-semibold" th:text="#{'day.' + ${d.day}}">Monday</div>
+                            <div class="col-4">
+                                <input class="form-control form-control-sm" type="time" step="900"
+                                       th:field="*{days[__${st.index}__].opensAt}" th:attr="aria-label=#{coverage.opens}">
+                            </div>
+                            <div class="col-4">
+                                <input class="form-control form-control-sm" type="time" step="900"
+                                       th:field="*{days[__${st.index}__].closesAt}" th:attr="aria-label=#{coverage.closes}"
+                                       th:classappend="${#fields.hasErrors('days[' + st.index + '].closesAt')} ? is-invalid">
+                                <div class="invalid-feedback" th:errors="*{days[__${st.index}__].closesAt}"></div>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm mt-2" th:text="#{action.save}">Save</button>
+                    </form>
+                </div>
+
+                <div class="panel mt-4">
+                    <h2 class="h5" th:text="#{coverage.shifts.title}">Shifts</h2>
+                    <p class="small text-body-secondary" th:text="#{coverage.shifts.hint}"></p>
+                    <form th:action="@{/admin/coverage/shift-rules}" th:object="${shiftForm}" method="post" novalidate>
+                        <div class="row g-3">
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('minShiftHours', #{coverage.minShift}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('maxShiftHours', #{coverage.maxShift}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="slotMinutes" th:text="#{coverage.slot}">Start times on</label>
+                                <select class="form-select" th:field="*{slotMinutes}">
+                                    <option value="15" th:text="#{coverage.slot.15}">every 15 minutes</option>
+                                    <option value="30" th:text="#{coverage.slot.30}">every 30 minutes</option>
+                                    <option value="60" th:text="#{coverage.slot.60}">full hours</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('baseMinPeople', #{coverage.basePeople}, '1', #{unit.people})}"></div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="openingSkillId" th:text="#{coverage.openingSkill}">Who opens needs</label>
+                                <select class="form-select" th:field="*{openingSkillId}">
+                                    <option value="" th:text="#{coverage.noSkill}">no special skill</option>
+                                    <option th:each="s : ${skills}" th:value="${s.id}" th:text="${s.label}">Open the store</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label" for="closingSkillId" th:text="#{coverage.closingSkill}">Who closes needs</label>
+                                <select class="form-select" th:field="*{closingSkillId}">
+                                    <option value="" th:text="#{coverage.noSkill}">no special skill</option>
+                                    <option th:each="s : ${skills}" th:value="${s.id}" th:text="${s.label}">Close the store</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm mt-3" th:text="#{action.save}">Save</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-xl-6">
+                <div class="panel">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h2 class="h5" th:text="#{coverage.rules.title}">Busy times</h2>
+                            <p class="small text-body-secondary" th:text="#{coverage.rules.hint(${settings.baseMinPeople})}"></p>
+                        </div>
+                        <a class="btn btn-sm btn-outline-primary" th:href="@{/admin/coverage/rules/new}" th:text="#{coverage.rules.add}">+ Add</a>
+                    </div>
+                    <div class="empty-state py-3" th:if="${rules.isEmpty()}" th:text="#{coverage.rules.empty}"></div>
+                    <div class="template-card border-top pt-2" th:each="r : ${rules}">
+                        <div>
+                            <div class="fw-semibold"
+                                 th:text="|${#temporals.format(r.start(), 'HH:mm')}–${#temporals.format(r.end(), 'HH:mm')}|">11:00–15:00</div>
+                            <div class="small text-body-secondary">
+                                <span th:text="${r.daysLabel() == null} ? #{templates.everyDay} : ${r.daysLabel()}">Every day</span>
+                                · <span th:text="#{coverage.rules.atLeast(${r.minPeople()})}">at least 2 people</span>
+                            </div>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/coverage/rules/{id}(id=${r.id()})}"
+                           th:text="#{action.edit}">Edit</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

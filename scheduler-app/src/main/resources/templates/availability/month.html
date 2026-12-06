@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+<div th:fragment="calendar" id="calendar">
+    <div th:if="${calendarError != null}" class="alert alert-danger py-2 small" role="alert" th:text="#{${calendarError}}"></div>
+    <div th:if="${notice != null}" class="alert alert-success py-2 small" role="status" th:text="#{${notice}(${noticeArg})}"></div>
+
+    <div class="week-banner" th:if="${openWeek != null}"
+         th:classappend="${openWeek.submitted()} ? 'is-done' : 'is-open'">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+                <strong th:text="#{availability.week(${openWeek.isoWeek()})}">Week 51</strong>
+                <span th:text="|· ${#temporals.format(openWeek.monday(), 'd')}–${#temporals.format(openWeek.sunday(), 'd MMM')}|"></span>
+                <div class="small" th:text="#{availability.deadlineShort(${#temporals.format(openWeek.deadline(), 'EEE d MMM, HH:mm')})}">deadline</div>
+            </div>
+            <span class="small fw-semibold text-nowrap"
+                  th:text="${openWeek.submitted()} ? #{availability.filledIn} : #{availability.notFilledIn}">Not filled in</span>
+        </div>
+        <div class="banner-actions">
+            <form method="post" th:action="@{|${base}/week/${openWeek.monday()}/cannot-work|}"
+                  th:attr="hx-post=@{|${base}/week/${openWeek.monday()}/cannot-work|},hx-confirm=#{availability.cannotWork.confirm}"
+                  hx-target="#calendar" hx-swap="outerHTML">
+                <input type="hidden" name="month" th:value="${monthParam}">
+                <button type="submit" class="btn btn-link btn-sm p-0" th:text="#{availability.cannotWork}">I can't work this week</button>
+            </form>
+            <details>
+                <summary class="small" th:text="${openWeek.note() == null} ? #{availability.note.add} : #{availability.note.edit}">Note for the manager</summary>
+                <form method="post" class="mt-2" th:action="@{|${base}/week/${openWeek.monday()}/submit|}"
+                      th:attr="hx-post=@{|${base}/week/${openWeek.monday()}/submit|}" hx-target="#calendar" hx-swap="outerHTML">
+                    <input type="hidden" name="month" th:value="${monthParam}">
+                    <input class="form-control form-control-sm" maxlength="300" name="note" th:value="${openWeek.note()}"
+                           th:placeholder="#{availability.note.placeholder}" th:attr="aria-label=#{availability.note}">
+                    <button type="submit" class="btn btn-sm btn-outline-primary mt-2" th:text="#{availability.saveNote}">Save note</button>
+                </form>
+            </details>
+        </div>
+    </div>
+
+    <nav class="month-nav" th:attr="aria-label=#{availability.month}">
+        <a th:if="${view.hasPrevious()}" class="btn btn-sm btn-outline-secondary"
+           th:href="@{${base}(month=${view.previous()})}" th:attr="aria-label=#{availability.previousMonth}">‹</a>
+        <span th:unless="${view.hasPrevious()}" class="btn btn-sm btn-outline-secondary disabled">‹</span>
+        <strong th:text="${#temporals.format(view.month().atDay(1), 'MMMM yyyy')}">December 2026</strong>
+        <a th:if="${view.hasNext()}" class="btn btn-sm btn-outline-secondary"
+           th:href="@{${base}(month=${view.next()})}" th:attr="aria-label=#{availability.nextMonth}">›</a>
+        <span th:unless="${view.hasNext()}" class="btn btn-sm btn-outline-secondary disabled">›</span>
+    </nav>
+
+    <div class="cal-grid" role="grid">
+        <div class="cal-dow" th:each="d : ${view.weeks()[0].days()}" th:text="${#temporals.format(d.date(), 'EEE')}">Mon</div>
+        <th:block th:each="w : ${view.weeks()}">
+            <th:block th:each="d : ${w.days()}">
+                <button type="button" class="cal-day"
+                        th:classappend="${!d.inMonth()} ? 'other-month' : ((${d.past()} ? 'past ' : '') + (${d.today()} ? 'today ' : '') + (${!d.editable()} ? 'locked' : ''))"
+                        th:disabled="${!d.editable()}"
+                        th:attr="hx-get=@{|${base}/day/${d.date()}/sheet|(month=${monthParam})},aria-label=${#temporals.format(d.date(), 'EEEE d MMMM')}"
+                        hx-target="#sheet" hx-swap="innerHTML">
+                    <span class="cal-date" th:text="${d.date().dayOfMonth}">14</span>
+                    <span th:each="s : ${d.slots()}" class="cal-slot" th:classappend="${s.preferred()} ? preferred"
+                          th:text="${#messages.msg('availability.slot.' + s.kind(), #temporals.format(s.start(), 'HH:mm'), #temporals.format(s.end(), 'HH:mm'))}">from 15:00</span>
+                    <span th:if="${d.hours().changed()}" class="cal-flag" th:title="${d.hours().note()}">!</span>
+                </button>
+            </th:block>
+        </th:block>
+    </div>
+    <p class="small text-body-secondary mt-2" th:text="#{availability.intro}"></p>
+</div>
+
+<th:block th:fragment="calendarResponse">
+    <div th:replace="~{availability/month :: calendar}"></div>
+    <div id="sheet" hx-swap-oob="true"></div>
+</th:block>
+
+</body>
+</html>

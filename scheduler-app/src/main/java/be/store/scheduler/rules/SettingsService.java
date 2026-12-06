@@ -31,9 +31,6 @@ public class SettingsService {
     }
 
     public void validate(SettingsForm form, Errors errors) {
-        if (form.getStoreOpensAt() != null && form.getStoreOpensAt().equals(form.getStoreClosesAt())) {
-            errors.rejectValue("storeClosesAt", "validation.time.sameAsStart");
-        }
         if (form.getMaxHoursPerDay() != null && form.getDefaultMaxHoursPerWeek() != null
                 && form.getMaxHoursPerDay().compareTo(form.getDefaultMaxHoursPerWeek()) > 0) {
             errors.rejectValue("maxHoursPerDay", "validation.hoursPerDay.aboveWeek");
@@ -69,8 +66,7 @@ public class SettingsService {
         state.put("availabilityDeadline", s.getAvailabilityDeadlineDay() + " " + s.getAvailabilityDeadlineTime());
         state.put("reminderHoursBefore", s.getReminderHoursBefore());
         state.put("hoursWarningMinutes", s.getHoursWarningMinutes());
-        state.put("storeOpensAt", s.getStoreOpensAt().toString());
-        state.put("storeClosesAt", s.getStoreClosesAt().toString());
+        state.put("availabilityWeeksAhead", s.getAvailabilityWeeksAhead());
         state.put("solverTimeLimitSeconds", s.getSolverTimeLimitSeconds());
         state.put("weightMinHoursShortfall", s.getWeightMinHoursShortfall());
         state.put("weightFairnessDeviation", s.getWeightFairnessDeviation());

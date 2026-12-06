@@ -4,8 +4,9 @@
 <body>
 <main class="student-page">
     <header th:replace="~{fragments/layout :: studentHeader(#{student.availability.title})}"></header>
-    <div class="empty-state" th:text="#{student.availability.empty}"></div>
+    <div th:replace="~{availability/month :: calendar}"></div>
 </main>
+<div id="sheet"></div>
 <nav th:replace="~{fragments/layout :: studentTabs}"></nav>
 </body>
 </html>
