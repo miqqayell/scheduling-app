@@ -1,161 +1,130 @@
 package be.store.scheduler.scheduling.validation;
 
+import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
-import be.store.scheduler.scheduling.model.LockedAssignment;
-import be.store.scheduler.scheduling.model.ScheduleResult.Assignment;
 import be.store.scheduler.scheduling.model.SchedulingInput;
 import be.store.scheduler.scheduling.model.Settings;
-import be.store.scheduler.scheduling.model.ShiftData;
-import be.store.scheduler.scheduling.model.SkillRequirement;
+import be.store.scheduler.scheduling.model.Shift;
 import be.store.scheduler.scheduling.time.Labels;
-import be.store.scheduler.scheduling.time.TimeRanges;
+import be.store.scheduler.scheduling.time.Ranges;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.Optional;
 import java.util.TreeSet;
 
 public final class HardConstraintValidator {
-    public List<Violation> validate(SchedulingInput input, List<Assignment> assignments) {
-        List<Violation> violations = new ArrayList<>();
+
+    public List<Violation> validate(SchedulingInput input, List<Shift> shifts) {
+        List<Violation> out = new ArrayList<>();
         Map<String, EmployeeData> employees = input.employeesById();
-        Map<String, ShiftData> shifts = input.shiftsById();
         Settings settings = input.settings();
+        Map<String, List<Shift>> byEmployee = new LinkedHashMap<>();
 
-        Map<String, List<ShiftData>> byEmployee = new LinkedHashMap<>();
-        Map<String, List<EmployeeData>> byShift = new LinkedHashMap<>();
-        Set<Assignment> seen = new HashSet<>();
-
-        for (Assignment a : assignments) {
-            EmployeeData emp = employees.get(a.employeeId());
-            ShiftData shift = shifts.get(a.shiftId());
-            if (emp == null || shift == null) {
-                violations.add(new Violation(Violation.Rule.UNKNOWN_REFERENCE, a.employeeId(), a.shiftId(),
-                        "Assignment refers to an unknown employee or shift: " + a));
+        for (Shift shift : shifts) {
+            EmployeeData e = employees.get(shift.employeeId());
+            if (e == null) {
+                out.add(new Violation(Violation.Rule.UNKNOWN_EMPLOYEE, shift.employeeId(), shift.date(),
+                        "Shift for an unknown person: " + shift));
                 continue;
             }
-            if (!seen.add(a)) {
-                violations.add(new Violation(Violation.Rule.DUPLICATE_ASSIGNMENT, emp.id(), shift.id(),
-                        emp.name() + " is assigned twice to " + Labels.shift(shift) + "."));
-                continue;
-            }
-            byEmployee.computeIfAbsent(emp.id(), k -> new ArrayList<>()).add(shift);
-            byShift.computeIfAbsent(shift.id(), k -> new ArrayList<>()).add(emp);
+            byEmployee.computeIfAbsent(e.id(), k -> new ArrayList<>()).add(shift);
+            boolean locked = input.lockedFor(e.id(), shift.date()).filter(l -> l.equals(shift)).isPresent();
+            String where = e.name() + " on " + Labels.day(shift.date()) + " " + Labels.range(shift.start(), shift.end());
 
-            if (!emp.active()) {
-                violations.add(new Violation(Violation.Rule.INACTIVE_EMPLOYEE, emp.id(), shift.id(),
-                        emp.name() + " is deactivated but assigned to " + Labels.shift(shift) + "."));
+            if (!e.active()) {
+                out.add(new Violation(Violation.Rule.INACTIVE_EMPLOYEE, e.id(), shift.date(), where + ": person is deactivated."));
             }
-            if (!emp.submitted() || !TimeRanges.covers(emp.availability(), shift)) {
-                violations.add(new Violation(Violation.Rule.OUTSIDE_AVAILABILITY, emp.id(), shift.id(),
-                        emp.name() + " is not available for the whole of " + Labels.shift(shift) + "."));
+            Optional<DayPlan> day = input.day(shift.date());
+            if (day.isEmpty() || shift.start().isBefore(day.get().opensAt()) || shift.end().isAfter(day.get().closesAt())) {
+                out.add(new Violation(Violation.Rule.OUTSIDE_STORE_HOURS, e.id(), shift.date(), where + ": outside store hours."));
             }
-        }
-
-        for (ShiftData shift : input.shifts()) {
-            List<EmployeeData> staff = byShift.getOrDefault(shift.id(), List.of());
-            if (staff.size() < shift.minStaff()) {
-                violations.add(new Violation(Violation.Rule.UNDERSTAFFED, null, shift.id(),
-                        Labels.shift(shift) + " needs " + shift.minStaff() + " people but has " + staff.size() + "."));
-            }
-            if (staff.size() > shift.maxStaff()) {
-                violations.add(new Violation(Violation.Rule.OVERSTAFFED, null, shift.id(),
-                        Labels.shift(shift) + " allows at most " + shift.maxStaff() + " people but has " + staff.size() + "."));
-            }
-            for (SkillRequirement req : shift.requirements()) {
-                long count = staff.stream().filter(e -> e.hasSkill(req.skill())).count();
-                if (count < req.minCount()) {
-                    violations.add(new Violation(Violation.Rule.MISSING_SKILL, null, shift.id(),
-                            Labels.shift(shift) + " needs " + req.minCount() + " × " + req.skill() + " but has " + count + "."));
+            if (!locked) {
+                if (!e.submitted() || !Ranges.availableFor(e, shift.date(), shift.start(), shift.end())) {
+                    out.add(new Violation(Violation.Rule.OUTSIDE_AVAILABILITY, e.id(), shift.date(),
+                            where + ": not available for the whole shift."));
+                }
+                if (shift.minutes() < settings.minShiftMinutes()) {
+                    out.add(new Violation(Violation.Rule.TOO_SHORT, e.id(), shift.date(),
+                            where + ": shorter than " + Labels.hours(settings.minShiftMinutes()) + "."));
+                }
+                if (shift.minutes() > settings.maxShiftMinutes()) {
+                    out.add(new Violation(Violation.Rule.TOO_LONG, e.id(), shift.date(),
+                            where + ": longer than " + Labels.hours(settings.maxShiftMinutes()) + "."));
                 }
             }
         }
 
-        for (Map.Entry<String, List<ShiftData>> entry : byEmployee.entrySet()) {
-            checkEmployeeWeek(employees.get(entry.getKey()), entry.getValue(), settings, violations);
+        for (Map.Entry<String, List<Shift>> entry : byEmployee.entrySet()) {
+            checkWeek(employees.get(entry.getKey()), entry.getValue(), settings, out);
         }
 
-        Set<String> assigned = new HashSet<>();
-        assignments.forEach(a -> assigned.add(a.employeeId() + "|" + a.shiftId()));
-        for (LockedAssignment lock : input.locked()) {
-            boolean present = assigned.contains(lock.employeeId() + "|" + lock.shiftId());
-            if (lock.assigned() && !present) {
-                violations.add(new Violation(Violation.Rule.LOCK_NOT_KEPT, lock.employeeId(), lock.shiftId(),
-                        "Locked assignment " + lock.employeeId() + " → " + lock.shiftId() + " is missing."));
-            } else if (!lock.assigned() && present) {
-                violations.add(new Violation(Violation.Rule.EXCLUSION_NOT_KEPT, lock.employeeId(), lock.shiftId(),
-                        lock.employeeId() + " was removed from " + lock.shiftId() + " by hand but is assigned again."));
+        for (Shift lock : input.locked()) {
+            if (!shifts.contains(lock)) {
+                out.add(new Violation(Violation.Rule.LOCK_NOT_KEPT, lock.employeeId(), lock.date(),
+                        "A shift fixed by the manager is missing: " + lock));
             }
         }
-        return violations;
+        return out;
     }
 
-    private static void checkEmployeeWeek(EmployeeData emp, List<ShiftData> worked, Settings settings, List<Violation> out) {
-        List<ShiftData> sorted = new ArrayList<>(worked);
-        sorted.sort(Comparator.comparing(ShiftData::start));
+    private static void checkWeek(EmployeeData e, List<Shift> worked, Settings settings, List<Violation> out) {
+        List<Shift> sorted = new ArrayList<>(worked);
+        sorted.sort(Comparator.comparing(Shift::date).thenComparing(Shift::start));
 
-        for (int i = 0; i < sorted.size(); i++) {
-            for (int j = i + 1; j < sorted.size(); j++) {
-                ShiftData a = sorted.get(i);
-                ShiftData b = sorted.get(j);
-                if (TimeRanges.overlap(a, b)) {
-                    out.add(new Violation(Violation.Rule.OVERLAP, emp.id(), b.id(),
-                            emp.name() + " is on two overlapping shifts: " + Labels.shift(a) + " and " + Labels.shift(b) + "."));
-                } else if (TimeRanges.violatesRest(a, b, settings.minRestMinutes())) {
-                    out.add(new Violation(Violation.Rule.MIN_REST, emp.id(), b.id(),
-                            emp.name() + " has less than " + Labels.hours(settings.minRestMinutes()) + " rest between "
-                                    + Labels.shift(a) + " and " + Labels.shift(b) + "."));
-                }
-            }
-        }
-
-        int weekMinutes = sorted.stream().mapToInt(ShiftData::durationMinutes).sum();
-        int cap = emp.weeklyCapMinutes(settings);
-        if (weekMinutes > cap) {
-            out.add(new Violation(Violation.Rule.WEEKLY_HOURS, emp.id(), null,
-                    emp.name() + " would work " + Labels.hours(weekMinutes + emp.approvedOvertimeMinutes())
-                            + " this week (including approved overtime); the limit is "
-                            + Labels.hours(cap + emp.approvedOvertimeMinutes()) + "."));
-        }
-
-        Map<LocalDate, List<ShiftData>> byDay = new TreeMap<>();
+        Map<LocalDate, List<Shift>> byDay = new LinkedHashMap<>();
         sorted.forEach(s -> byDay.computeIfAbsent(s.date(), d -> new ArrayList<>()).add(s));
-        byDay.forEach((day, list) -> {
-            int dayMinutes = list.stream().mapToInt(ShiftData::durationMinutes).sum();
-            if (dayMinutes > settings.maxMinutesPerDay()) {
-                out.add(new Violation(Violation.Rule.DAILY_HOURS, emp.id(), list.getFirst().id(),
-                        emp.name() + " would work " + Labels.hours(dayMinutes) + " on " + Labels.dayName(list.getFirst())
-                                + "; the limit is " + Labels.hours(settings.maxMinutesPerDay()) + "."));
+        byDay.forEach((date, list) -> {
+            if (list.size() > 1) {
+                out.add(new Violation(Violation.Rule.TWO_SHIFTS_SAME_DAY, e.id(), date,
+                        e.name() + " has " + list.size() + " shifts on " + Labels.day(date) + "."));
             }
-            if (list.size() > settings.maxShiftsPerDay()) {
-                out.add(new Violation(Violation.Rule.SHIFTS_PER_DAY, emp.id(), list.getFirst().id(),
-                        emp.name() + " has " + list.size() + " shifts on " + Labels.dayName(list.getFirst())
-                                + "; the limit is " + settings.maxShiftsPerDay() + "."));
+            int minutes = list.stream().mapToInt(Shift::minutes).sum();
+            if (minutes > settings.maxMinutesPerDay()) {
+                out.add(new Violation(Violation.Rule.DAILY_HOURS, e.id(), date,
+                        e.name() + " works " + Labels.hours(minutes) + " on " + Labels.day(date)
+                                + "; the limit is " + Labels.hours(settings.maxMinutesPerDay()) + "."));
             }
         });
 
-        int run = longestRun(new TreeSet<>(byDay.keySet()));
-        if (settings.maxConsecutiveDays() > 0 && run > settings.maxConsecutiveDays()) {
-            out.add(new Violation(Violation.Rule.CONSECUTIVE_DAYS, emp.id(), null,
-                    emp.name() + " would work " + run + " days in a row; the limit is " + settings.maxConsecutiveDays() + "."));
+        int week = sorted.stream().mapToInt(Shift::minutes).sum();
+        if (week > e.weeklyCapMinutes(settings)) {
+            out.add(new Violation(Violation.Rule.WEEKLY_HOURS, e.id(), null,
+                    e.name() + " works " + Labels.hours(week + e.approvedOvertimeMinutes())
+                            + " this week (with approved overtime); the limit is "
+                            + Labels.hours(e.weeklyCapMinutes(settings) + e.approvedOvertimeMinutes()) + "."));
         }
-    }
 
-    private static int longestRun(TreeSet<LocalDate> days) {
+        for (int i = 0; i + 1 < sorted.size(); i++) {
+            Shift a = sorted.get(i);
+            Shift b = sorted.get(i + 1);
+            if (a.date().equals(b.date())) {
+                continue;
+            }
+            long rest = Duration.between(a.date().atTime(a.end()), b.date().atTime(b.start())).toMinutes();
+            if (rest < settings.minRestMinutes()) {
+                out.add(new Violation(Violation.Rule.MIN_REST, e.id(), b.date(),
+                        e.name() + " has only " + Labels.hours((int) rest) + " rest before " + Labels.day(b.date())
+                                + "; the minimum is " + Labels.hours(settings.minRestMinutes()) + "."));
+            }
+        }
+
         int best = 0;
-        int current = 0;
+        int run = 0;
         LocalDate previous = null;
-        for (LocalDate d : days) {
-            current = previous != null && previous.plusDays(1).equals(d) ? current + 1 : 1;
-            best = Math.max(best, current);
+        for (LocalDate d : new TreeSet<>(byDay.keySet())) {
+            run = previous != null && previous.plusDays(1).equals(d) ? run + 1 : 1;
+            best = Math.max(best, run);
             previous = d;
         }
-        return best;
+        if (settings.maxConsecutiveDays() > 0 && best > settings.maxConsecutiveDays()) {
+            out.add(new Violation(Violation.Rule.CONSECUTIVE_DAYS, e.id(), null,
+                    e.name() + " works " + best + " days in a row; the limit is " + settings.maxConsecutiveDays() + "."));
+        }
     }
 }

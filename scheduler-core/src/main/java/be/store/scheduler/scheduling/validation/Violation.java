@@ -1,31 +1,21 @@
 package be.store.scheduler.scheduling.validation;
 
-public record Violation(Rule rule, String employeeId, String shiftId, String message) {
+import java.time.LocalDate;
+
+public record Violation(Rule rule, String employeeId, LocalDate date, String message) {
+
     public enum Rule {
-        UNKNOWN_REFERENCE(false),
-        DUPLICATE_ASSIGNMENT(false),
-        INACTIVE_EMPLOYEE(true),
-        OUTSIDE_AVAILABILITY(true),
-        UNDERSTAFFED(false),
-        OVERSTAFFED(false),
-        MISSING_SKILL(false),
-        OVERLAP(true),
-        WEEKLY_HOURS(true),
-        DAILY_HOURS(true),
-        SHIFTS_PER_DAY(true),
-        MIN_REST(true),
-        CONSECUTIVE_DAYS(true),
-        LOCK_NOT_KEPT(false),
-        EXCLUSION_NOT_KEPT(false);
-
-        private final boolean employeeLevel;
-
-        Rule(boolean employeeLevel) {
-            this.employeeLevel = employeeLevel;
-        }
-
-        public boolean employeeLevel() {
-            return employeeLevel;
-        }
+        UNKNOWN_EMPLOYEE,
+        INACTIVE_EMPLOYEE,
+        OUTSIDE_AVAILABILITY,
+        OUTSIDE_STORE_HOURS,
+        TOO_SHORT,
+        TOO_LONG,
+        TWO_SHIFTS_SAME_DAY,
+        DAILY_HOURS,
+        WEEKLY_HOURS,
+        MIN_REST,
+        CONSECUTIVE_DAYS,
+        LOCK_NOT_KEPT
     }
 }

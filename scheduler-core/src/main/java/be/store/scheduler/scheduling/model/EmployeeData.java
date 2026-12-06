@@ -15,6 +15,7 @@ public record EmployeeData(
         boolean submitted,
         int approvedOvertimeMinutes,
         List<AvailabilitySlot> availability) {
+
     public EmployeeData {
         Objects.requireNonNull(id, "id");
         name = name == null ? id : name;
@@ -23,7 +24,7 @@ public record EmployeeData(
     }
 
     public boolean hasSkill(String skill) {
-        return skills.contains(skill);
+        return skill == null || skills.contains(skill);
     }
 
     public boolean isSchedulable() {

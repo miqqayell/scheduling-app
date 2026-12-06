@@ -1,34 +1,38 @@
 package be.store.scheduler.scheduling.solver;
 
+import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.Diagnostic;
 import be.store.scheduler.scheduling.model.EmployeeData;
+import be.store.scheduler.scheduling.model.Gap;
 import be.store.scheduler.scheduling.model.ScheduleResult;
 import be.store.scheduler.scheduling.model.SchedulingInput;
 import be.store.scheduler.scheduling.model.Settings;
-import be.store.scheduler.scheduling.model.ShiftData;
-import be.store.scheduler.scheduling.model.SkillRequirement;
+import be.store.scheduler.scheduling.model.Shift;
 import be.store.scheduler.scheduling.model.SolverStatus;
-import be.store.scheduler.scheduling.precheck.PreChecker;
-import be.store.scheduler.scheduling.time.TimeRanges;
+import be.store.scheduler.scheduling.time.DayGrid;
+import be.store.scheduler.scheduling.time.Ranges;
+import be.store.scheduler.scheduling.validation.CoverageCheck;
 import com.google.ortools.Loader;
 import com.google.ortools.sat.BoolVar;
 import com.google.ortools.sat.CpModel;
 import com.google.ortools.sat.CpSolver;
 import com.google.ortools.sat.CpSolverStatus;
 import com.google.ortools.sat.IntVar;
-import com.google.ortools.sat.LinearArgument;
 import com.google.ortools.sat.LinearExpr;
 import com.google.ortools.sat.LinearExprBuilder;
 import com.google.ortools.sat.Literal;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.Optional;
 
 public final class CpSatScheduleGenerator implements ScheduleGenerator {
+
     private static volatile boolean nativeLoaded;
 
     private final PreChecker preChecker = new PreChecker();
@@ -40,143 +44,192 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
             loadNativeLibraries();
             startedAt = System.currentTimeMillis();
             List<Diagnostic> diagnostics = new ArrayList<>(preChecker.check(input));
-            boolean preCheckFailed = diagnostics.stream().anyMatch(d -> d.severity() == Diagnostic.Severity.ERROR);
-            if (preCheckFailed) {
-                return new ScheduleResult(SolverStatus.INFEASIBLE, List.of(), 0, elapsed(startedAt), diagnostics);
-            }
             return solve(input, diagnostics, startedAt);
         } catch (RuntimeException | UnsatisfiedLinkError e) {
-            return new ScheduleResult(SolverStatus.ERROR, List.of(), 0, elapsed(startedAt),
-                    List.of(Diagnostic.error("SOLVER_ERROR", null, null, "The solver failed: " + e.getMessage())));
+            return new ScheduleResult(SolverStatus.ERROR, List.of(), List.of(), 0, elapsed(startedAt),
+                    List.of(Diagnostic.error("SOLVER_ERROR", null, "The schedule generator failed: " + e.getMessage())));
         }
     }
 
     private ScheduleResult solve(SchedulingInput input, List<Diagnostic> diagnostics, long startedAt) {
+        Settings s = input.settings();
+        List<DayPlan> days = new ArrayList<>(input.days());
+        days.sort(Comparator.comparing(DayPlan::date));
+        List<DayGrid> grids = days.stream().map(d -> new DayGrid(d, s.slotMinutes())).toList();
         List<EmployeeData> employees = input.employees();
-        List<ShiftData> shifts = input.shifts();
-        Settings settings = input.settings();
         int nE = employees.size();
-        int nS = shifts.size();
+        int nD = days.size();
 
         CpModel model = new CpModel();
-        BoolVar[][] x = new BoolVar[nE][nS];
-        for (int e = 0; e < nE; e++) {
-            EmployeeData emp = employees.get(e);
-            for (int s = 0; s < nS; s++) {
-                ShiftData shift = shifts.get(s);
-                if (Eligibility.needsVariable(input, emp, shift)) {
-                    x[e][s] = model.newBoolVar("x_" + emp.id() + "_" + shift.id());
-                    if (input.isLockedIn(emp.id(), shift.id())) {
-                        model.addEquality(x[e][s], 1);
-                    }
-                }
-            }
-        }
-
-        for (int s = 0; s < nS; s++) {
-            ShiftData shift = shifts.get(s);
-            List<BoolVar> onShift = new ArrayList<>();
-            for (int e = 0; e < nE; e++) {
-                if (x[e][s] != null) {
-                    onShift.add(x[e][s]);
-                }
-            }
-            model.addLinearConstraint(sum(onShift), shift.minStaff(), shift.maxStaff());
-
-            for (SkillRequirement req : shift.requirements()) {
-                List<BoolVar> skilled = new ArrayList<>();
-                for (int e = 0; e < nE; e++) {
-                    if (x[e][s] != null && employees.get(e).hasSkill(req.skill())) {
-                        skilled.add(x[e][s]);
-                    }
-                }
-                model.addGreaterOrEqual(sum(skilled), req.minCount());
-            }
-        }
-
-        List<LocalDate> days = calendarDays(shifts);
+        BoolVar[][][] w = new BoolVar[nE][nD][];
+        BoolVar[][] works = new BoolVar[nE][nD];
+        LinearExpr[][] dayMinutes = new LinearExpr[nE][nD];
         LinearExprBuilder objective = LinearExpr.newBuilder();
-        Map<String, Integer> fairShare = FairShare.targets(input);
-        Settings.Weights w = settings.weights();
+        Settings.Weights weights = s.weights();
 
-        for (int e = 0; e < nE; e++) {
-            EmployeeData emp = employees.get(e);
-            List<Integer> mine = new ArrayList<>();
-            for (int s = 0; s < nS; s++) {
-                if (x[e][s] != null) {
-                    mine.add(s);
+        for (int i = 0; i < nE; i++) {
+            EmployeeData emp = employees.get(i);
+            for (int j = 0; j < nD; j++) {
+                DayGrid grid = grids.get(j);
+                w[i][j] = new BoolVar[grid.size()];
+                if (!emp.active()) {
+                    continue;
                 }
-            }
-
-            for (int i = 0; i < mine.size(); i++) {
-                for (int j = i + 1; j < mine.size(); j++) {
-                    ShiftData a = shifts.get(mine.get(i));
-                    ShiftData b = shifts.get(mine.get(j));
-                    if (TimeRanges.overlap(a, b) || TimeRanges.violatesRest(a, b, settings.minRestMinutes())) {
-                        model.addAtMostOne(new Literal[]{x[e][mine.get(i)], x[e][mine.get(j)]});
+                Optional<Shift> lock = input.lockedFor(emp.id(), grid.date());
+                List<Ranges.Range> usable = lock.isPresent() || !emp.isSchedulable()
+                        ? List.of() : Ranges.usable(emp, grid.day(), s.minShiftMinutes());
+                List<Integer> vars = new ArrayList<>();
+                for (DayGrid.Slot slot : grid.slots()) {
+                    boolean candidate = lock.map(l -> l.covers(slot.start(), slot.end())).orElse(false)
+                            || usable.stream().anyMatch(r -> r.contains(slot.start(), slot.end()));
+                    if (candidate) {
+                        BoolVar v = model.newBoolVar("w_" + i + "_" + j + "_" + slot.index());
+                        w[i][j][slot.index()] = v;
+                        vars.add(slot.index());
+                        if (lock.isPresent()) {
+                            model.addEquality(v, 1);
+                        }
                     }
                 }
-            }
-
-            LinearExpr weekMinutes = minutes(x[e], shifts, mine);
-            model.addLessOrEqual(weekMinutes, emp.weeklyCapMinutes(settings));
-
-            Map<LocalDate, List<Integer>> byDay = new TreeMap<>();
-            for (int s : mine) {
-                byDay.computeIfAbsent(shifts.get(s).date(), d -> new ArrayList<>()).add(s);
-            }
-            Map<LocalDate, BoolVar> worksDay = new TreeMap<>();
-            for (Map.Entry<LocalDate, List<Integer>> day : byDay.entrySet()) {
-                List<Integer> dayShifts = day.getValue();
-                model.addLessOrEqual(minutes(x[e], shifts, dayShifts), settings.maxMinutesPerDay());
-                List<BoolVar> dayLits = new ArrayList<>();
-                for (int s : dayShifts) {
-                    dayLits.add(x[e][s]);
+                if (vars.isEmpty()) {
+                    continue;
                 }
-                model.addLessOrEqual(sum(dayLits), settings.maxShiftsPerDay());
 
-                BoolVar works = model.newBoolVar("works_" + emp.id() + "_" + day.getKey());
-                LinearExprBuilder worksMinusShifts = LinearExpr.newBuilder().add(works);
-                for (BoolVar lit : dayLits) {
-                    model.addImplication(lit, works);
-                    worksMinusShifts.addTerm(lit, -1);
+                BoolVar worksDay = model.newBoolVar("works_" + i + "_" + j);
+                works[i][j] = worksDay;
+                LinearExprBuilder minutes = LinearExpr.newBuilder();
+                LinearExprBuilder worksMinusCount = LinearExpr.newBuilder().add(worksDay);
+                LinearExprBuilder starts = LinearExpr.newBuilder();
+                for (int t : vars) {
+                    BoolVar v = w[i][j][t];
+                    model.addImplication(v, worksDay);
+                    worksMinusCount.addTerm(v, -1);
+                    minutes.addTerm(v, grid.slots().get(t).minutes());
+                    BoolVar start = model.newBoolVar("start_" + i + "_" + j + "_" + t);
+                    LinearExprBuilder startRule = LinearExpr.newBuilder().add(start).addTerm(v, -1);
+                    if (t > 0 && w[i][j][t - 1] != null) {
+                        startRule.add(w[i][j][t - 1]);
+                    }
+                    model.addGreaterOrEqual(startRule, 0);
+                    starts.add(start);
                 }
-                model.addLessOrEqual(worksMinusShifts, 0);
-                worksDay.put(day.getKey(), works);
+                model.addLessOrEqual(starts, 1);
+                model.addLessOrEqual(worksMinusCount, 0);
+                LinearExpr minutesExpr = minutes.build();
+                dayMinutes[i][j] = minutesExpr;
+                if (lock.isEmpty()) {
+                    int dayCap = Math.min(s.maxShiftMinutes(), s.maxMinutesPerDay());
+                    model.addGreaterOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -s.minShiftMinutes()), 0);
+                    model.addLessOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -dayCap), 0);
+                }
             }
-            addMaxConsecutiveDays(model, days, worksDay, settings.maxConsecutiveDays());
+        }
 
-            int weekCap = emp.weeklyCapMinutes(settings);
-            IntVar hours = model.newIntVar(0, weekCap, "minutes_" + emp.id());
-            model.addEquality(hours, weekMinutes);
+        for (int j = 0; j < nD; j++) {
+            DayGrid grid = grids.get(j);
+            DayPlan day = grid.day();
+            for (DayGrid.Slot slot : grid.slots()) {
+                LinearExprBuilder people = LinearExpr.newBuilder();
+                LinearExprBuilder overMinusPeople = LinearExpr.newBuilder();
+                int candidates = 0;
+                for (int i = 0; i < nE; i++) {
+                    if (w[i][j][slot.index()] != null) {
+                        people.add(w[i][j][slot.index()]);
+                        overMinusPeople.addTerm(w[i][j][slot.index()], -1);
+                        candidates++;
+                    }
+                }
+                LinearExpr peopleExpr = people.build();
+                if (slot.needed() > 0) {
+                    IntVar uncovered = model.newIntVar(0, slot.needed(), "uncovered_" + j + "_" + slot.index());
+                    model.addGreaterOrEqual(LinearExpr.newBuilder().add(peopleExpr).add(uncovered), slot.needed());
+                    objective.addTerm(uncovered, (long) weights.uncovered() * slot.minutes());
+                }
+                if (candidates > slot.needed()) {
+                    IntVar over = model.newIntVar(0, candidates, "over_" + j + "_" + slot.index());
+                    model.addGreaterOrEqual(overMinusPeople.add(over), -slot.needed());
+                    objective.addTerm(over, (long) weights.overstaffed() * slot.minutes());
+                }
+            }
+            skillAtSlot(model, objective, employees, w, j, grid.first(), day.openingSkill(), weights);
+            skillAtSlot(model, objective, employees, w, j, grid.last(), day.closingSkill(), weights);
+        }
+
+        Map<String, Integer> fairShare = FairShare.targets(input);
+        for (int i = 0; i < nE; i++) {
+            EmployeeData emp = employees.get(i);
+            LinearExprBuilder week = LinearExpr.newBuilder();
+            boolean any = false;
+            for (int j = 0; j < nD; j++) {
+                if (dayMinutes[i][j] != null) {
+                    week.add(dayMinutes[i][j]);
+                    any = true;
+                }
+            }
+            if (!any) {
+                continue;
+            }
+            int cap = emp.weeklyCapMinutes(s);
+            LinearExpr weekExpr = week.build();
+            model.addLessOrEqual(weekExpr, cap);
+            IntVar total = model.newIntVar(0, Math.max(cap, 0), "minutes_" + i);
+            model.addEquality(total, weekExpr);
 
             if (emp.minMinutesPerWeek() != null && emp.minMinutesPerWeek() > 0) {
-                int min = emp.minMinutesPerWeek();
-                IntVar shortfall = model.newIntVar(0, min, "shortfall_" + emp.id());
-                model.addGreaterOrEqual(LinearExpr.newBuilder().add(shortfall).add(hours), min);
-                objective.addTerm(shortfall, w.minHoursShortfall());
+                int min = Math.min(emp.minMinutesPerWeek(), cap);
+                IntVar shortfall = model.newIntVar(0, min, "shortfall_" + i);
+                model.addGreaterOrEqual(LinearExpr.newBuilder().add(shortfall).add(total), min);
+                objective.addTerm(shortfall, weights.minHoursShortfall());
             }
+            int target = Math.min(fairShare.getOrDefault(emp.id(), 0), cap);
+            IntVar deviation = model.newIntVar(0, Math.max(cap, target), "deviation_" + i);
+            model.addGreaterOrEqual(LinearExpr.newBuilder().add(deviation).add(total), target);
+            model.addGreaterOrEqual(LinearExpr.newBuilder().add(deviation).addTerm(total, -1), -target);
+            objective.addTerm(deviation, weights.fairnessDeviation());
 
-            int target = fairShare.getOrDefault(emp.id(), 0);
-            IntVar deviation = model.newIntVar(0, Math.max(weekCap, target), "deviation_" + emp.id());
-            model.addGreaterOrEqual(LinearExpr.newBuilder().add(deviation).add(hours), target);
-            model.addGreaterOrEqual(LinearExpr.newBuilder().add(deviation).addTerm(hours, -1), -target);
-            objective.addTerm(deviation, w.fairnessDeviation());
-
-            for (int s : mine) {
-                if (TimeRanges.coveredByPreferred(emp.availability(), shifts.get(s))) {
-                    objective.addTerm(x[e][s], -(long) w.preferredSlot() * shifts.get(s).durationMinutes());
+            for (int j = 0; j < nD; j++) {
+                DayGrid grid = grids.get(j);
+                for (DayGrid.Slot slot : grid.slots()) {
+                    BoolVar v = w[i][j][slot.index()];
+                    if (v != null && Ranges.preferred(emp, grid.date(), slot.start(), slot.end())) {
+                        objective.addTerm(v, -(long) weights.preferredSlot() * slot.minutes());
+                    }
                 }
             }
-        }
-        model.minimize(objective);
 
+            for (int j = 0; j + 1 < nD; j++) {
+                LocalDate d1 = grids.get(j).date();
+                LocalDate d2 = grids.get(j + 1).date();
+                if (!d1.plusDays(1).equals(d2)) {
+                    continue;
+                }
+                for (DayGrid.Slot a : grids.get(j).slots()) {
+                    BoolVar va = w[i][j][a.index()];
+                    if (va == null) {
+                        continue;
+                    }
+                    for (DayGrid.Slot b : grids.get(j + 1).slots()) {
+                        BoolVar vb = w[i][j + 1][b.index()];
+                        if (vb == null) {
+                            continue;
+                        }
+                        long rest = Duration.between(d1.atTime(a.end()), d2.atTime(b.start())).toMinutes();
+                        if (rest < s.minRestMinutes()) {
+                            model.addAtMostOne(new Literal[]{va, vb});
+                        }
+                    }
+                }
+            }
+
+            addMaxConsecutiveDays(model, grids, works[i], s.maxConsecutiveDays());
+        }
+
+        model.minimize(objective);
         CpSolver solver = new CpSolver();
         solver.getParameters()
-                .setMaxTimeInSeconds(settings.solverTimeLimitSeconds())
-                .setNumWorkers(settings.numSearchWorkers() > 0
-                        ? settings.numSearchWorkers()
-                        : Runtime.getRuntime().availableProcessors());
+                .setMaxTimeInSeconds(s.solverTimeLimitSeconds())
+                .setRelativeGapLimit(0.01)
+                .setNumWorkers(s.numSearchWorkers() > 0 ? s.numSearchWorkers() : Runtime.getRuntime().availableProcessors());
         CpSolverStatus status = solver.solve(model);
 
         SolverStatus mapped = switch (status) {
@@ -187,78 +240,86 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
             default -> SolverStatus.ERROR;
         };
 
-        List<ScheduleResult.Assignment> assignments = new ArrayList<>();
-        long objectiveValue = 0;
-        if (mapped == SolverStatus.OPTIMAL || mapped == SolverStatus.FEASIBLE) {
-            objectiveValue = Math.round(solver.objectiveValue());
-            for (int e = 0; e < nE; e++) {
-                for (int s = 0; s < nS; s++) {
-                    if (x[e][s] != null && solver.booleanValue(x[e][s])) {
-                        assignments.add(new ScheduleResult.Assignment(employees.get(e).id(), shifts.get(s).id()));
+        if (mapped != SolverStatus.OPTIMAL && mapped != SolverStatus.FEASIBLE) {
+            diagnostics.add(Diagnostic.error(mapped.name(), null, switch (mapped) {
+                case INFEASIBLE -> "The shifts fixed by hand break a rule together (rest, weekly hours or days in a row). Remove or change one of them.";
+                case TIMEOUT -> "No schedule was found within " + s.solverTimeLimitSeconds() + " s. Try a longer time limit.";
+                default -> "The schedule generator returned status " + status + ".";
+            }));
+            return new ScheduleResult(mapped, List.of(), List.of(), 0, elapsed(startedAt), diagnostics);
+        }
+
+        List<Shift> shifts = new ArrayList<>();
+        for (int i = 0; i < nE; i++) {
+            EmployeeData emp = employees.get(i);
+            for (int j = 0; j < nD; j++) {
+                DayGrid grid = grids.get(j);
+                Optional<Shift> lock = input.lockedFor(emp.id(), grid.date());
+                if (lock.isPresent() && emp.active()) {
+                    shifts.add(lock.get());
+                    continue;
+                }
+                Integer first = null;
+                Integer last = null;
+                for (DayGrid.Slot slot : grid.slots()) {
+                    BoolVar v = w[i][j][slot.index()];
+                    if (v != null && solver.booleanValue(v)) {
+                        first = first == null ? slot.index() : first;
+                        last = slot.index();
                     }
                 }
-            }
-        } else if (mapped == SolverStatus.INFEASIBLE) {
-            diagnostics.add(Diagnostic.error("NO_COMBINATION", null, null,
-                    "Every shift has enough available people on paper, but no schedule meets all rules at the same time "
-                            + "(weekly hours, rest, days in a row, shifts per day and locked shifts together). "
-                            + "Ask more people to add availability or relax a rule."));
-        } else if (mapped == SolverStatus.TIMEOUT) {
-            diagnostics.add(Diagnostic.error("TIMEOUT", null, null,
-                    "No schedule was found within " + settings.solverTimeLimitSeconds() + " s. Try a longer time limit."));
-        } else {
-            diagnostics.add(Diagnostic.error("SOLVER_ERROR", null, null, "The solver returned status " + status + "."));
-        }
-        return new ScheduleResult(mapped, assignments, objectiveValue, elapsed(startedAt), diagnostics);
-    }
-
-    private static void addMaxConsecutiveDays(CpModel model, List<LocalDate> days, Map<LocalDate, BoolVar> worksDay, int max) {
-        if (max <= 0 || days.size() <= max) {
-            return;
-        }
-        for (int start = 0; start + max < days.size(); start++) {
-            List<BoolVar> window = new ArrayList<>();
-            for (int d = start; d <= start + max; d++) {
-                BoolVar works = worksDay.get(days.get(d));
-                if (works != null) {
-                    window.add(works);
+                if (first != null) {
+                    shifts.add(new Shift(emp.id(), grid.date(), grid.slots().get(first).start(), grid.slots().get(last).end()));
                 }
             }
-            if (window.size() > max) {
-                model.addLessOrEqual(sum(window), max);
+        }
+        shifts.sort(Comparator.comparing(Shift::date).thenComparing(Shift::start).thenComparing(Shift::employeeId));
+        List<Gap> gaps = CoverageCheck.gaps(input, shifts);
+        return new ScheduleResult(mapped, shifts, gaps, Math.round(solver.objectiveValue()), elapsed(startedAt), diagnostics);
+    }
+
+    private static void skillAtSlot(CpModel model, LinearExprBuilder objective, List<EmployeeData> employees,
+                                    BoolVar[][][] w, int j, DayGrid.Slot slot, String skill, Settings.Weights weights) {
+        if (skill == null || slot.needed() == 0) {
+            return;
+        }
+        LinearExprBuilder skilled = LinearExpr.newBuilder();
+        for (int i = 0; i < employees.size(); i++) {
+            if (w[i][j][slot.index()] != null && employees.get(i).hasSkill(skill)) {
+                skilled.add(w[i][j][slot.index()]);
             }
         }
+        BoolVar missing = model.newBoolVar("missing_" + skill + "_" + j + "_" + slot.index());
+        model.addGreaterOrEqual(skilled.add(missing), 1);
+        objective.addTerm(missing, (long) weights.uncovered() * 60);
     }
 
-    private static List<LocalDate> calendarDays(List<ShiftData> shifts) {
-        TreeSet<LocalDate> dates = new TreeSet<>();
-        shifts.forEach(s -> dates.add(s.date()));
-        List<LocalDate> days = new ArrayList<>();
-        if (dates.isEmpty()) {
-            return days;
+    private static void addMaxConsecutiveDays(CpModel model, List<DayGrid> grids, BoolVar[] works, int max) {
+        if (max <= 0 || grids.isEmpty()) {
+            return;
         }
-        for (LocalDate d = dates.first(); !d.isAfter(dates.last()); d = d.plusDays(1)) {
-            days.add(d);
+        Map<LocalDate, BoolVar> byDate = new HashMap<>();
+        for (int j = 0; j < grids.size(); j++) {
+            if (works[j] != null) {
+                byDate.put(grids.get(j).date(), works[j]);
+            }
         }
-        return days;
-    }
-
-    private static LinearExpr sum(List<BoolVar> literals) {
-        LinearExprBuilder b = LinearExpr.newBuilder();
-        for (BoolVar lit : literals) {
-            b.add(lit);
+        LocalDate first = grids.getFirst().date();
+        LocalDate last = grids.getLast().date();
+        for (LocalDate start = first; !start.plusDays(max).isAfter(last); start = start.plusDays(1)) {
+            LinearExprBuilder window = LinearExpr.newBuilder();
+            int count = 0;
+            for (int k = 0; k <= max; k++) {
+                BoolVar v = byDate.get(start.plusDays(k));
+                if (v != null) {
+                    window.add(v);
+                    count++;
+                }
+            }
+            if (count > max) {
+                model.addLessOrEqual(window, max);
+            }
         }
-        return b.build();
-    }
-
-    private static LinearExpr minutes(BoolVar[] row, List<ShiftData> shifts, List<Integer> indices) {
-        LinearArgument[] vars = new LinearArgument[indices.size()];
-        long[] coeffs = new long[indices.size()];
-        for (int i = 0; i < indices.size(); i++) {
-            vars[i] = row[indices.get(i)];
-            coeffs[i] = shifts.get(indices.get(i)).durationMinutes();
-        }
-        return LinearExpr.weightedSum(vars, coeffs);
     }
 
     private static long elapsed(long startedAt) {

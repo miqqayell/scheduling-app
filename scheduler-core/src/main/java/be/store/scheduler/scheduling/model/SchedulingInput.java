@@ -1,20 +1,24 @@
 package be.store.scheduler.scheduling.model;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public record SchedulingInput(
+        List<DayPlan> days,
         List<EmployeeData> employees,
-        List<ShiftData> shifts,
-        List<LockedAssignment> locked,
+        List<Shift> locked,
+        Map<String, String> skillNames,
         Settings settings) {
+
     public SchedulingInput {
+        days = days == null ? List.of() : List.copyOf(days);
         employees = employees == null ? List.of() : List.copyOf(employees);
-        shifts = shifts == null ? List.of() : List.copyOf(shifts);
         locked = locked == null ? List.of() : List.copyOf(locked);
+        skillNames = skillNames == null ? Map.of() : Map.copyOf(skillNames);
         settings = settings == null ? Settings.defaults() : settings;
     }
 
@@ -22,25 +26,23 @@ public record SchedulingInput(
         return employees.stream().collect(Collectors.toMap(EmployeeData::id, Function.identity()));
     }
 
-    public Map<String, ShiftData> shiftsById() {
-        return shifts.stream().collect(Collectors.toMap(ShiftData::id, Function.identity()));
+    public Optional<DayPlan> day(LocalDate date) {
+        return days.stream().filter(d -> d.date().equals(date)).findFirst();
     }
 
-    public boolean isLockedIn(String employeeId, String shiftId) {
-        return locked.stream().anyMatch(l -> l.assigned()
-                && l.employeeId().equals(employeeId) && l.shiftId().equals(shiftId));
+    public Optional<Shift> lockedFor(String employeeId, LocalDate date) {
+        return locked.stream().filter(s -> s.employeeId().equals(employeeId) && s.date().equals(date)).findFirst();
     }
 
-    public boolean isExcluded(String employeeId, String shiftId) {
-        return locked.stream().anyMatch(l -> !l.assigned()
-                && l.employeeId().equals(employeeId) && l.shiftId().equals(shiftId));
-    }
-
-    public SchedulingInput withLocked(List<LockedAssignment> newLocked) {
-        return new SchedulingInput(employees, shifts, newLocked, settings);
+    public String skillName(String code) {
+        return code == null ? "" : skillNames.getOrDefault(code, code);
     }
 
     public SchedulingInput withSettings(Settings newSettings) {
-        return new SchedulingInput(employees, shifts, locked, Objects.requireNonNull(newSettings));
+        return new SchedulingInput(days, employees, locked, skillNames, newSettings);
+    }
+
+    public SchedulingInput withLocked(List<Shift> newLocked) {
+        return new SchedulingInput(days, employees, newLocked, skillNames, settings);
     }
 }

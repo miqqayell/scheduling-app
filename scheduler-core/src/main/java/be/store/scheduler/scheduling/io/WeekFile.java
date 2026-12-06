@@ -1,51 +1,43 @@
 package be.store.scheduler.scheduling.io;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonPropertyOrder({"description", "weekStart", "settings", "openingSkill", "closingSkill", "skills", "days", "employees", "locked"})
 public record WeekFile(
         String description,
         LocalDate weekStart,
         SettingsJson settings,
-        List<ShiftTemplateJson> shiftTemplates,
+        String openingSkill,
+        String closingSkill,
+        Map<String, String> skills,
+        Map<String, DayJson> days,
         List<EmployeeJson> employees,
         List<LockJson> locked) {
-    public record SettingsJson(
-            Double defaultMaxHoursPerWeek,
-            Double maxHoursPerDay,
-            Integer maxShiftsPerDay,
-            Double minRestHours,
-            Integer maxConsecutiveDays,
-            Integer solverTimeLimitSeconds) {
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record SettingsJson(Integer slotMinutes, Double minShiftHours, Double maxShiftHours, Double maxHoursPerWeek,
+                               Double maxHoursPerDay, Double minRestHours, Integer maxConsecutiveDays,
+                               Integer timeLimitSeconds) {
     }
 
-    public record ShiftTemplateJson(
-            String name,
-            List<String> days,
-            LocalTime start,
-            LocalTime end,
-            int minStaff,
-            int maxStaff,
-            Map<String, Integer> requires) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record DayJson(String hours, List<String> needs) {
     }
 
-    public record EmployeeJson(
-            String id,
-            String name,
-            String role,
-            List<String> skills,
-            Double minHoursPerWeek,
-            Double maxHoursPerWeek,
-            Boolean coreStaff,
-            Boolean active,
-            Boolean submitted,
-            Integer approvedOvertimeMinutes,
-            Map<String, List<String>> availability,
-            String note) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonPropertyOrder({"id", "name", "skills", "coreStaff", "minHoursPerWeek", "maxHoursPerWeek", "active", "submitted",
+            "approvedOvertimeMinutes", "availability"})
+    public record EmployeeJson(String id, String name, List<String> skills, Boolean coreStaff, Double minHoursPerWeek,
+                               Double maxHoursPerWeek, Boolean active, Boolean submitted, Integer approvedOvertimeMinutes,
+                               Map<String, List<String>> availability) {
     }
 
-    public record LockJson(String employee, String shift, Boolean assigned) {
+    public record LockJson(String employee, String day, String from, String to) {
     }
 }

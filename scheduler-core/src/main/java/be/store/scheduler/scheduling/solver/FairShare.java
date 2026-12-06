@@ -1,47 +1,48 @@
 package be.store.scheduler.scheduling.solver;
 
+import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.SchedulingInput;
-import be.store.scheduler.scheduling.model.ShiftData;
+import be.store.scheduler.scheduling.model.Settings;
+import be.store.scheduler.scheduling.time.DayGrid;
+import be.store.scheduler.scheduling.time.Ranges;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 final class FairShare {
+
     private FairShare() {
     }
 
     static Map<String, Integer> targets(SchedulingInput input) {
-        long demand = input.shifts().stream().mapToLong(s -> (long) s.minStaff() * s.durationMinutes()).sum();
-
+        long demand = input.days().stream()
+                .mapToLong(d -> new DayGrid(d, input.settings().slotMinutes()).neededMinutes()).sum();
         Map<String, Integer> potential = new HashMap<>();
-        List<EmployeeData> core = new ArrayList<>();
-        List<EmployeeData> others = new ArrayList<>();
+        List<EmployeeData> everyone = new ArrayList<>();
         for (EmployeeData e : input.employees()) {
             potential.put(e.id(), potentialMinutes(input, e));
-            (e.coreStaff() ? core : others).add(e);
+            everyone.add(e);
         }
-
         Map<String, Integer> targets = new HashMap<>();
-        long remaining = waterFill(core, potential, demand, targets);
-        waterFill(others, potential, remaining, targets);
+        waterFill(everyone, potential, demand, targets);
         return targets;
     }
 
     static int potentialMinutes(SchedulingInput input, EmployeeData e) {
-        Map<java.time.LocalDate, Integer> perDay = new TreeMap<>();
-        for (ShiftData s : input.shifts()) {
-            if (Eligibility.needsVariable(input, e, s)) {
-                perDay.merge(s.date(), s.durationMinutes(), Integer::sum);
-            }
+        if (!e.isSchedulable()) {
+            return 0;
         }
-        int total = perDay.values().stream()
-                .mapToInt(m -> Math.min(m, input.settings().maxMinutesPerDay()))
-                .sum();
-        return Math.min(total, e.weeklyCapMinutes(input.settings()));
+        Settings s = input.settings();
+        int dayCap = Math.min(s.maxShiftMinutes(), s.maxMinutesPerDay());
+        int total = 0;
+        for (DayPlan day : input.days()) {
+            int longest = Ranges.usable(e, day, s.minShiftMinutes()).stream().mapToInt(Ranges.Range::minutes).max().orElse(0);
+            total += Math.min(longest, dayCap);
+        }
+        return Math.min(total, e.weeklyCapMinutes(s));
     }
 
     private static long waterFill(List<EmployeeData> group, Map<String, Integer> potential, long amount,

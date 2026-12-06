@@ -1,0 +1,333 @@
+{
+  "description": "Same week, but nobody who can open is available on Thursday morning.",
+  "weekStart": "2026-12-14",
+  "settings": {
+    "slotMinutes": 30,
+    "minShiftHours": 3,
+    "maxShiftHours": 8.5,
+    "maxHoursPerWeek": 20,
+    "maxHoursPerDay": 9,
+    "minRestHours": 11,
+    "maxConsecutiveDays": 5,
+    "timeLimitSeconds": 10
+  },
+  "openingSkill": "OPEN",
+  "closingSkill": "CLOSE",
+  "skills": {
+    "OPEN": "Open the store",
+    "CLOSE": "Close the store",
+    "CASH_COUNT": "Count the cash",
+    "BAKERY": "Bakery for tomorrow"
+  },
+  "days": {
+    "MON": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "TUE": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "WED": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "THU": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "FRI": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "SAT": {
+      "hours": "06:30-21:00",
+      "needs": [
+        "06:30-21:00 1",
+        "11:00-15:00 2"
+      ]
+    },
+    "SUN": {
+      "hours": "06:30-21:00",
+      "needs": [
+        "06:30-21:00 1",
+        "11:00-15:00 2"
+      ]
+    }
+  },
+  "employees": [
+    {
+      "id": "lena",
+      "name": "Lena Maes",
+      "skills": [
+        "OPEN",
+        "CLOSE",
+        "CASH_COUNT"
+      ],
+      "coreStaff": true,
+      "minHoursPerWeek": 12,
+      "availability": {
+        "MON": [
+          "-14:00"
+        ],
+        "TUE": [
+          "-14:00"
+        ],
+        "THU": [
+          "14:00-"
+        ],
+        "SAT": [
+          "all"
+        ]
+      }
+    },
+    {
+      "id": "omar",
+      "name": "Omar Haddad",
+      "skills": [
+        "OPEN",
+        "CLOSE",
+        "CASH_COUNT",
+        "BAKERY"
+      ],
+      "coreStaff": true,
+      "minHoursPerWeek": 12,
+      "availability": {
+        "TUE": [
+          "14:00-"
+        ],
+        "WED": [
+          "all"
+        ],
+        "FRI": [
+          "-14:00"
+        ],
+        "SUN": [
+          "all"
+        ]
+      }
+    },
+    {
+      "id": "sofia",
+      "name": "Sofia Petrova",
+      "skills": [
+        "OPEN",
+        "CASH_COUNT"
+      ],
+      "coreStaff": true,
+      "minHoursPerWeek": 12,
+      "availability": {
+        "MON": [
+          "-12:00"
+        ],
+        "WED": [
+          "-12:00"
+        ],
+        "FRI": [
+          "all*"
+        ],
+        "SUN": [
+          "-14:00"
+        ]
+      }
+    },
+    {
+      "id": "bram",
+      "name": "Bram Peeters",
+      "skills": [
+        "OPEN"
+      ],
+      "availability": {
+        "TUE": [
+          "-11:00"
+        ],
+        "THU": [
+          "14:00-"
+        ],
+        "SAT": [
+          "-13:00*"
+        ]
+      }
+    },
+    {
+      "id": "nina",
+      "name": "Nina Kowalski",
+      "skills": [
+        "CLOSE",
+        "CASH_COUNT"
+      ],
+      "availability": {
+        "MON": [
+          "15:00-"
+        ],
+        "WED": [
+          "15:00-"
+        ],
+        "THU": [
+          "16:00-"
+        ],
+        "SAT": [
+          "14:00-"
+        ]
+      }
+    },
+    {
+      "id": "jules",
+      "name": "Jules Martin",
+      "skills": [
+        "BAKERY",
+        "CLOSE"
+      ],
+      "availability": {
+        "MON": [
+          "14:00-*"
+        ],
+        "FRI": [
+          "15:00-"
+        ],
+        "SUN": [
+          "12:00-*"
+        ]
+      }
+    },
+    {
+      "id": "amira",
+      "name": "Amira Benali",
+      "skills": [],
+      "availability": {
+        "MON": [
+          "10:00-16:00"
+        ],
+        "TUE": [
+          "10:00-16:00"
+        ],
+        "THU": [
+          "09:00-16:00"
+        ]
+      }
+    },
+    {
+      "id": "tom",
+      "name": "Tom Janssens",
+      "skills": [],
+      "availability": {
+        "TUE": [
+          "16:00-"
+        ],
+        "WED": [
+          "16:00-"
+        ],
+        "FRI": [
+          "16:00-"
+        ],
+        "SAT": [
+          "15:00-"
+        ]
+      }
+    },
+    {
+      "id": "yara",
+      "name": "Yara De Smet",
+      "skills": [],
+      "availability": {
+        "WED": [
+          "10:00-15:00*"
+        ],
+        "FRI": [
+          "11:00-17:00"
+        ],
+        "SAT": [
+          "08:00-15:00*"
+        ],
+        "SUN": [
+          "10:00-16:00"
+        ]
+      }
+    },
+    {
+      "id": "lucas",
+      "name": "Lucas Novak",
+      "skills": [],
+      "availability": {
+        "MON": [
+          "11:00-16:00*"
+        ],
+        "WED": [
+          "13:00-17:00*"
+        ],
+        "THU": [
+          "13:00-"
+        ]
+      }
+    },
+    {
+      "id": "emma",
+      "name": "Emma Claes",
+      "skills": [],
+      "availability": {
+        "TUE": [
+          "08:00-14:00"
+        ],
+        "THU": [
+          "07:00-15:00"
+        ],
+        "SAT": [
+          "13:00-"
+        ],
+        "SUN": [
+          "13:00-"
+        ]
+      }
+    },
+    {
+      "id": "ilias",
+      "name": "Ilias Aziz",
+      "skills": [
+        "CLOSE"
+      ],
+      "availability": {
+        "MON": [
+          "16:00-"
+        ],
+        "TUE": [
+          "16:30-*"
+        ],
+        "FRI": [
+          "14:00-"
+        ],
+        "SUN": [
+          "14:00-"
+        ]
+      }
+    },
+    {
+      "id": "ruben",
+      "name": "Ruben Hermans",
+      "skills": [
+        "OPEN"
+      ],
+      "active": false,
+      "availability": {
+        "MON": [
+          "all"
+        ]
+      }
+    },
+    {
+      "id": "sofie",
+      "name": "Sofie Thys",
+      "skills": [],
+      "submitted": false
+    }
+  ]
+}

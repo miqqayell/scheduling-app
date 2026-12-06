@@ -65,6 +65,12 @@ public class ScheduleWeek {
         overrides.removeIf(o -> o.getDate().equals(date));
     }
 
+    public void markDraft() {
+        if (status == WeekStatus.COLLECTING_AVAILABILITY) {
+            status = WeekStatus.DRAFT;
+        }
+    }
+
     public boolean isDeadlinePassed(Instant now) {
         return !now.isBefore(availabilityDeadline);
     }

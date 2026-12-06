@@ -3,7 +3,7 @@
 Weekly staff scheduler for a convenience store. Students enter availability; a **constraint solver
 (Google OR-Tools CP-SAT)** builds a schedule that is guaranteed to respect the store's hard rules.
 
-> Status: **Phase 3 – availability.** Store hours & coverage, students fill in a month calendar, manager sees who can work when. The schedule generator is next.
+> Status: **Phase 4 – schedule generator.** The manager presses *Generate schedule* on a week and gets a draft that covers the store from opening to closing. Editing and publishing come next.
 
 ## Modules
 
@@ -55,7 +55,7 @@ mvn test
 The web app tests start PostgreSQL in Docker with Testcontainers, so Docker must be running.
 Build with JDK 21–25 (`export JAVA_HOME=$(/usr/libexec/java_home -v 21)` on macOS).
 
-## Run the Phase 0 solver
+## Run the schedule generator from the command line
 
 Requires Java 21+ and Maven.
 
@@ -63,69 +63,75 @@ Requires Java 21+ and Maven.
 mvn -q -pl scheduler-core exec:java
 ```
 
-That solves `scheduler-core/sample-data/week-51.json` and prints the grid, hours per person and diagnostics.
-Other files, with an optional time limit in seconds:
+That solves `scheduler-core/sample-data/week-51.json` and prints each day's shifts, a coverage line
+(people per half hour, `!` = not covered), hours per person and notes. Other files, with an optional time limit:
 
 ```bash
-mvn -q -pl scheduler-core exec:java -Dexec.args="scheduler-core/sample-data/week-51-thursday-no-closer.json 30"
+mvn -q -pl scheduler-core exec:java -Dexec.args="scheduler-core/sample-data/week-51-no-opener-thursday.json 30"
 ```
+
+Any week from the app can be downloaded on its week page (*Download the generator input*) and run the same way.
 
 ### Week file format
 
 ```jsonc
 {
-  "weekStart": "2026-12-14",                  // a Monday
-  "settings": { "defaultMaxHoursPerWeek": 20, "maxHoursPerDay": 9, "maxShiftsPerDay": 2,
-                "minRestHours": 11, "maxConsecutiveDays": 5, "solverTimeLimitSeconds": 10 },
-  "shiftTemplates": [
-    { "name": "Closing", "days": ["ALL"], "start": "17:00", "end": "22:00",
-      "minStaff": 2, "maxStaff": 3, "requires": { "CLOSE": 1, "CASH_COUNT": 1, "BAKERY": 1 } }
-  ],
+  "weekStart": "2026-12-14",                              // a Monday
+  "settings": { "slotMinutes": 30, "minShiftHours": 3, "maxShiftHours": 8.5, "maxHoursPerWeek": 20,
+                "maxHoursPerDay": 9, "minRestHours": 11, "maxConsecutiveDays": 5, "timeLimitSeconds": 10 },
+  "openingSkill": "OPEN", "closingSkill": "CLOSE",
+  "skills": { "OPEN": "Open the store", "CLOSE": "Close the store" },
+  "days": {
+    "MON": { "hours": "05:30-21:00", "needs": ["05:30-21:00 1"] },
+    "SAT": { "hours": "06:30-21:00", "needs": ["06:30-21:00 1", "11:00-15:00 2"] }   // 2 people at lunch
+  },
   "employees": [
-    { "id": "dana", "name": "Dana P.", "skills": ["OPEN", "CLOSE"], "coreStaff": true,
-      "minHoursPerWeek": 12, "maxHoursPerWeek": null,      // null = default 20 h
-      "active": true, "submitted": true,                   // submitted=false → counts as not available
-      "approvedOvertimeMinutes": 0,
-      "availability": { "MON": ["13:00-22:00"], "TUE": ["07:00-13:00*"] } }   // * = preferred
+    { "id": "nina", "name": "Nina K.", "skills": ["CLOSE"], "coreStaff": true, "minHoursPerWeek": 12,
+      "availability": { "MON": ["15:00-"], "TUE": ["-14:00*"], "SAT": ["all"] } }
+      // "15:00-" = from 15:00 until closing, "-14:00" = from opening, "all" = whole day, "*" = preferred
+      // "active": false / "submitted": false exclude someone
   ],
-  "locked": [ { "employee": "dana", "shift": "THU-Closing", "assigned": true } ]  // false = keep off
+  "locked": [ { "employee": "nina", "day": "TUE", "from": "05:30", "to": "11:00" } ]   // fixed by hand
 }
 ```
 
-Shift ids are `DAY-TemplateName`, e.g. `THU-Closing`. A range whose end is before its start crosses midnight.
-
 ## Solver model
 
-**Variables.** `x[e][s] ∈ {0,1}`: employee *e* works shift *s*. The variable is only created when *e* is
-available for the **whole** shift (touching slots are merged first), or when the manager locked *e* onto *s*.
-No variable → the solver cannot choose that pair.
+The store is open from opening to closing time (per weekday, changeable for one week). Each day is cut into
+blocks of `slotMinutes` (30 min). Shifts are **not** fixed templates: the solver cuts one shift per person per day
+out of their availability.
 
-**Hard constraints** (never violated):
+**Variables.** `w[e][d][t] ∈ {0,1}`: person *e* works block *t* on day *d*. A variable only exists for blocks inside a
+person's availability, and only inside an availability window that is at least the minimum shift long. No variable
+→ the solver cannot plan that block, which is how availability is guaranteed.
 
-1. Availability – by construction (see above). Deactivated employees and non-responders get no variables.
-2. Staffing – `minStaff ≤ Σₑ x[e][s] ≤ maxStaff`.
-3. Skill coverage – for each required skill *k* with count *m*: `Σ x[e][s]` over employees with *k* `≥ m`.
-   One person can cover several skills. This is what guarantees nobody without CLOSE is alone at closing.
-4. No overlap – overlapping shifts: `x[e][a] + x[e][b] ≤ 1`.
-5. Weekly cap – `Σ duration·x ≤ (personal max or 20 h) − approved overtime`.
-6. Per day – minutes ≤ max hours per day; number of shifts ≤ max shifts per day.
-7. Minimum rest – between shifts on **different days** with a gap < min rest: at most one of them.
-   (Same-day shifts are limited by rule 6, so Afternoon + Closing back-to-back is allowed.)
-8. Max consecutive days – in every window of *max+1* days, at most *max* working days.
-9. Locks – manual assignments fixed to 1; manual removals fixed to 0.
+**Hard rules** (never broken):
 
-**Objective** (minimised, integer minutes; weights in `Settings.Weights`):
+1. Availability – by construction. Deactivated people and people who did not fill in availability get no variables.
+2. One continuous shift per day – `start[t] ≥ w[t] − w[t−1]`, `Σ start ≤ 1`.
+3. Shift length – `minShift ≤ minutes ≤ min(maxShift, max hours per day)` on days the person works.
+4. Weekly cap – `Σ minutes ≤ (personal max or 20 h) − approved overtime`.
+5. Minimum rest – any block late on day *d* and early on day *d+1* closer than the minimum rest: at most one.
+6. Max days in a row – in every window of *max+1* days, at most *max* working days.
+7. Shifts fixed by the manager are kept exactly.
+
+**Coverage** (what the store needs): every block needs at least the number of people from *Store hours & coverage*
+(base number plus busy times); the first block needs someone with the opening skill, the last someone with the
+closing skill. These are soft with a very high cost, so when a week is impossible the solver still delivers the best
+possible schedule and the gaps are reported in plain words instead of failing.
+
+**Objective** (minimised, per minute):
 
 | Term | Weight | Meaning |
 |---|---|---|
-| min-hours shortfall | 10 / min | minutes below an employee's minimum hours |
-| fairness deviation | 2 / min | `|hours − fair share|`; fair share = minimum demand spread evenly ("water-filling"), core staff served first |
-| preferred slot | −1 / min | reward for minutes worked inside a slot marked "preferred" |
+| uncovered | 100 | people missing in a block, and missing opener / closer |
+| min-hours shortfall | 10 (settings) | minutes below a person's minimum hours |
+| fairness deviation | 2 (settings) | `|hours − fair share|`; fair share = demand spread evenly over everyone available |
+| more people than needed | 2 | avoids planning extra people |
+| preferred time | −1 (settings) | reward for minutes inside a slot marked preferred |
 
-More soft goals (split days, ideal staffing, continuity) and the relaxed-model infeasibility diagnosis come in Phase 8.
+**Pre-checks** explain impossible times before solving, e.g.
+*"Thursday 17: nobody who can open (Open the store) is available at 05:30."*
 
-**Pre-checks** run before the solver and explain impossible weeks in plain language, e.g.
-*"Thursday Closing (17:00–22:00): requires 1 × CLOSE, but nobody with CLOSE is available."*
-
-**`HardConstraintValidator`** re-checks any schedule (solver or manual) against all hard rules, written
-separately from the CP-SAT model. Every solver result in the tests, including 40 random weeks, must pass it.
+**`HardConstraintValidator`** and **`CoverageCheck`** re-check any schedule (from the solver or edited by hand)
+independently of the CP-SAT model. Every solver result in the tests, including 25 random weeks, must pass them.

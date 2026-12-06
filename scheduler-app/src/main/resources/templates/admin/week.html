@@ -15,11 +15,21 @@
                     <span th:text="${deadlinePassed} ? #{weeks.deadlinePassed} : #{weeks.deadline(${#temporals.format(deadline, 'EEE d MMM, HH:mm')})}"></span>
                 </div>
             </div>
-            <button type="button" class="btn btn-primary" disabled th:title="#{week.generate.soon}" th:text="#{week.generate}">Generate schedule</button>
+            <form th:if="${week.status.name() != 'PUBLISHED'}" method="post" th:action="@{/admin/weeks/{id}/generate(id=${week.id})}"
+                  th:attr="hx-confirm=${draft.hasShifts()} ? #{generate.confirmAgain} : null">
+                <button type="submit" class="btn btn-primary" th:disabled="${draft.running()}"
+                        th:text="${draft.hasShifts()} ? #{generate.again} : #{week.generate}">Generate schedule</button>
+            </form>
         </div>
 
         <div th:replace="~{fragments/layout :: flash}"></div>
 
+        <th:block th:if="${draft.running()}">
+            <div th:replace="~{admin/week-running :: running}"></div>
+        </th:block>
+        <section th:replace="~{admin/week-draft :: draft}"></section>
+
+        <h2 class="h5 mt-4" th:text="#{week.availability.heading}">Availability this week</h2>
         <div th:replace="~{admin/week-stats :: tiles}"></div>
 
         <div class="panel mt-4 p-0 overflow-hidden">

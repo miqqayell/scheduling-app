@@ -1,17 +1,19 @@
 package be.store.scheduler.scheduling.solver;
 
-import be.store.scheduler.scheduling.io.WeekFileLoader;
+import be.store.scheduler.scheduling.io.WeekFiles;
 import be.store.scheduler.scheduling.model.Diagnostic;
 import be.store.scheduler.scheduling.model.EmployeeData;
-import be.store.scheduler.scheduling.model.LockedAssignment;
+import be.store.scheduler.scheduling.model.Gap;
 import be.store.scheduler.scheduling.model.ScheduleResult;
 import be.store.scheduler.scheduling.model.SchedulingInput;
-import be.store.scheduler.scheduling.model.ShiftData;
+import be.store.scheduler.scheduling.model.Shift;
 import be.store.scheduler.scheduling.model.SolverStatus;
+import be.store.scheduler.scheduling.validation.CoverageCheck;
 import be.store.scheduler.scheduling.validation.HardConstraintValidator;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.IntSummaryStatistics;
 import java.util.List;
@@ -19,221 +21,199 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static be.store.scheduler.scheduling.TestData.MONDAY;
 import static be.store.scheduler.scheduling.TestData.allWeek;
-import static be.store.scheduler.scheduling.TestData.employee;
-import static be.store.scheduler.scheduling.TestData.inactive;
+import static be.store.scheduler.scheduling.TestData.day;
+import static be.store.scheduler.scheduling.TestData.dayWithoutSkills;
+import static be.store.scheduler.scheduling.TestData.input;
 import static be.store.scheduler.scheduling.TestData.notSubmitted;
-import static be.store.scheduler.scheduling.TestData.settings;
+import static be.store.scheduler.scheduling.TestData.person;
 import static be.store.scheduler.scheduling.TestData.shift;
 import static be.store.scheduler.scheduling.TestData.slot;
+import static be.store.scheduler.scheduling.TestData.t;
 import static be.store.scheduler.scheduling.TestData.withMaxHours;
 import static be.store.scheduler.scheduling.TestData.withOvertime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CpSatScheduleGeneratorTest {
+
     private final ScheduleGenerator generator = new CpSatScheduleGenerator();
     private final HardConstraintValidator validator = new HardConstraintValidator();
 
     private ScheduleResult solveValid(SchedulingInput input) {
         ScheduleResult result = generator.generate(input);
         assertThat(result.status()).as(result.diagnostics().toString()).isIn(SolverStatus.OPTIMAL, SolverStatus.FEASIBLE);
-        assertThat(validator.validate(input, result.assignments())).isEmpty();
+        assertThat(validator.validate(input, result.shifts())).isEmpty();
+        assertThat(result.gaps()).isEqualTo(CoverageCheck.gaps(input, result.shifts()));
         return result;
     }
 
-    private static List<String> staffOn(ScheduleResult result, String shiftId) {
-        return result.assignments().stream().filter(a -> a.shiftId().equals(shiftId))
-                .map(ScheduleResult.Assignment::employeeId).toList();
-    }
-
-    private static Map<String, Integer> minutesPerEmployee(SchedulingInput input, ScheduleResult result) {
-        Map<String, ShiftData> shifts = input.shiftsById();
-        return result.assignments().stream().collect(Collectors.groupingBy(ScheduleResult.Assignment::employeeId,
-                Collectors.summingInt(a -> shifts.get(a.shiftId()).durationMinutes())));
+    private static Map<String, Integer> minutes(ScheduleResult result) {
+        return result.shifts().stream().collect(Collectors.groupingBy(Shift::employeeId, Collectors.summingInt(Shift::minutes)));
     }
 
     @Test
-    void closingShiftIsNeverStaffedOnlyByPeopleWithoutClose() {
-        List<ShiftData> closings = new ArrayList<>();
-        for (int d = 0; d < 7; d++) {
-            closings.add(shift(d + "-Closing", d, "17:00", "22:00", 2, 3, "CLOSE:1"));
-        }
-        List<EmployeeData> employees = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            employees.add(employee("student" + i, allWeek()));
-        }
-        employees.add(employee("closerA", Set.of("CLOSE"), allWeek()));
-        employees.add(employee("closerB", Set.of("CLOSE"), allWeek()));
-        SchedulingInput input = new SchedulingInput(employees, closings, List.of(), settings());
+    void demoWeekIsFullyCoveredWithOpenersAndClosers() throws Exception {
+        SchedulingInput input = new WeekFiles().load(Path.of("sample-data/week-51.json"));
+        ScheduleResult result = solveValid(input.withSettings(input.settings().withTimeLimitSeconds(8)));
+
+        assertThat(result.gaps()).isEmpty();
+        assertThat(result.shifts()).extracting(Shift::employeeId).doesNotContain("ruben", "sofie");
+        assertThat(result.shifts()).allSatisfy(s -> assertThat(s.minutes()).isBetween(180, 510));
+    }
+
+    @Test
+    void shiftsAreCutToAvailabilityAndCoverTheDayWithoutGaps() {
+        SchedulingInput input = input(List.of(day(0, "05:30", "21:00", 1)), List.of(
+                person("early", Set.of("OPEN"), List.of(slot(0, "05:30", "14:00"))),
+                person("late", Set.of("CLOSE"), List.of(slot(0, "15:00", "21:00"))),
+                person("middle", Set.of(), List.of(slot(0, "10:00", "18:00")))));
 
         ScheduleResult result = solveValid(input);
-        for (ShiftData closing : closings) {
-            assertThat(staffOn(result, closing.id())).as(closing.id()).anyMatch(id -> id.startsWith("closer"));
-        }
+
+        assertThat(result.gaps()).isEmpty();
+        assertThat(result.shifts()).anySatisfy(s -> {
+            assertThat(s.employeeId()).isEqualTo("early");
+            assertThat(s.start()).isEqualTo(t("05:30"));
+        });
+        assertThat(result.shifts()).anySatisfy(s -> {
+            assertThat(s.employeeId()).isEqualTo("late");
+            assertThat(s.end()).isEqualTo(t("21:00"));
+        });
     }
 
     @Test
-    void nobodyIsAssignedOutsideAvailabilityOrToOverlappingShifts() {
-        ShiftData morning = shift("MON-Morning", 0, "07:00", "13:00", 1, 2);
-        ShiftData longDay = shift("MON-Long", 0, "10:00", "18:00", 1, 2);
-        ShiftData closing = shift("MON-Closing", 0, "17:00", "22:00", 1, 2);
-        SchedulingInput input = new SchedulingInput(List.of(
-                employee("early", List.of(slot(0, "07:00", "13:00"))),
-                employee("partial", List.of(slot(0, "11:00", "20:00"))),
-                employee("allDay", allWeek()),
-                employee("evening", List.of(slot(0, "17:00", "22:00")))),
-                List.of(morning, longDay, closing), List.of(), settings());
+    void whoOpensAndWhoClosesHasTheSkill() {
+        SchedulingInput input = input(List.of(day(0, "06:00", "18:00", 1)), List.of(
+                person("canOpen", Set.of("OPEN"), List.of(slot(0, "06:00", "12:00"))),
+                person("student", Set.of(), List.of(slot(0, "06:00", "18:00"))),
+                person("canClose", Set.of("CLOSE"), List.of(slot(0, "12:00", "18:00")))));
 
         ScheduleResult result = solveValid(input);
-        assertThat(result.assignments()).noneMatch(a -> a.employeeId().equals("partial"));
-        assertThat(staffOn(result, "MON-Long")).containsExactly("allDay");
-        assertThat(staffOn(result, "MON-Morning")).containsExactly("early");
+
+        assertThat(result.gaps()).isEmpty();
+        assertThat(result.shifts()).filteredOn(s -> s.start().equals(t("06:00"))).extracting(Shift::employeeId).contains("canOpen");
+        assertThat(result.shifts()).filteredOn(s -> s.end().equals(t("18:00"))).extracting(Shift::employeeId).contains("canClose");
     }
 
     @Test
-    void weeklyCapIsNeverExceededAndApprovedOvertimeCounts() {
-        List<ShiftData> shifts = new ArrayList<>();
-        for (int d = 0; d < 7; d++) {
-            shifts.add(shift(d + "-Day", d, "09:00", "13:00", 1, 2));
-        }
-        EmployeeData eager = withOvertime(employee("eager", allWeek()), 60);
-        EmployeeData helper = withMaxHours(employee("helper", allWeek()), 12);
-        SchedulingInput input = new SchedulingInput(List.of(eager, helper), shifts, List.of(), settings());
+    void missingOpenerIsReportedAsAGapButTheRestIsStillPlanned() throws Exception {
+        SchedulingInput input = new WeekFiles().load(Path.of("sample-data/week-51-no-opener-thursday.json"));
+        ScheduleResult result = solveValid(input.withSettings(input.settings().withTimeLimitSeconds(5)));
 
-        ScheduleResult result = solveValid(input);
-        Map<String, Integer> minutes = minutesPerEmployee(input, result);
-        assertThat(minutes.getOrDefault("eager", 0)).isLessThanOrEqualTo(20 * 60 - 60);
-        assertThat(minutes.getOrDefault("helper", 0)).isLessThanOrEqualTo(12 * 60);
-    }
-
-    @Test
-    void weeklyCapMakesWeekInfeasibleWhenDemandIsTooHigh() {
-        List<ShiftData> shifts = new ArrayList<>();
-        for (int d = 0; d < 6; d++) {
-            shifts.add(shift(d + "-Day", d, "09:00", "13:00", 1, 1));
-        }
-        SchedulingInput input = new SchedulingInput(List.of(employee("only", allWeek())), shifts, List.of(),
-                settings().withTimeLimitSeconds(5));
-        ScheduleResult result = generator.generate(input);
-        assertThat(result.status()).isEqualTo(SolverStatus.INFEASIBLE);
-        assertThat(result.diagnostics()).extracting(Diagnostic::code).contains("NO_COMBINATION");
-    }
-
-    @Test
-    void minimumRestIsRespected() {
-        ShiftData mondayClosing = shift("MON-Closing", 0, "17:00", "22:00", 1, 1);
-        ShiftData tuesdayMorning = shift("TUE-Morning", 1, "07:00", "13:00", 1, 1);
-
-        SchedulingInput alone = new SchedulingInput(List.of(employee("only", allWeek())),
-                List.of(mondayClosing, tuesdayMorning), List.of(), settings());
-        assertThat(generator.generate(alone).status()).as("22:00 → 07:00 is only 9 h of rest").isEqualTo(SolverStatus.INFEASIBLE);
-
-        SchedulingInput two = new SchedulingInput(List.of(employee("a", allWeek()), employee("b", allWeek())),
-                List.of(mondayClosing, tuesdayMorning), List.of(), settings());
-        ScheduleResult result = solveValid(two);
-        assertThat(staffOn(result, "MON-Closing")).doesNotContainAnyElementsOf(staffOn(result, "TUE-Morning"));
-    }
-
-    @Test
-    void lockedAssignmentsAndExclusionsAreKept() {
-        ShiftData morning = shift("MON-Morning", 0, "07:00", "13:00", 1, 1);
-        ShiftData evening = shift("MON-Closing", 0, "17:00", "22:00", 1, 1);
-        EmployeeData favourite = employee("favourite", Set.of(), List.of(
-                be.store.scheduler.scheduling.TestData.preferred(0, "07:00", "22:00")));
-        EmployeeData other = employee("other", List.of(slot(0, "17:00", "22:00")));
-        EmployeeData addAnyway = employee("addAnyway", List.of(slot(2, "07:00", "13:00")));
-
-        SchedulingInput input = new SchedulingInput(List.of(favourite, other, addAnyway), List.of(morning, evening),
-                List.of(LockedAssignment.assign("addAnyway", "MON-Morning"),
-                        LockedAssignment.exclude("favourite", "MON-Closing")),
-                settings());
-
-        ScheduleResult result = generator.generate(input);
         assertThat(result.hasSchedule()).isTrue();
-        assertThat(staffOn(result, "MON-Morning")).containsExactly("addAnyway");
-        assertThat(staffOn(result, "MON-Closing")).containsExactly("other");
-        assertThat(result.diagnostics()).extracting(Diagnostic::code).contains("LOCK_OUTSIDE_AVAILABILITY");
-        assertThat(validator.validate(input, result.assignments()))
-                .allMatch(v -> v.rule() == be.store.scheduler.scheduling.validation.Violation.Rule.OUTSIDE_AVAILABILITY
-                        && v.employeeId().equals("addAnyway"));
+        assertThat(result.gaps()).filteredOn(g -> g.kind() == Gap.Kind.NO_OPENER)
+                .singleElement().satisfies(g -> assertThat(g.date()).isEqualTo(MONDAY.plusDays(3)));
+        assertThat(result.diagnostics()).extracting(Diagnostic::message)
+                .contains("Thursday 17: nobody who can open (Open the store) is available at 05:30.");
+        assertThat(result.shifts()).anyMatch(s -> s.date().equals(MONDAY.plusDays(4)));
     }
 
     @Test
-    void inactiveEmployeesAndNonRespondersAreNeverScheduled() {
-        List<ShiftData> shifts = new ArrayList<>();
-        for (int d = 0; d < 5; d++) {
-            shifts.add(shift(d + "-Morning", d, "07:00", "13:00", 1, 3));
-        }
-        SchedulingInput input = new SchedulingInput(List.of(
-                employee("worker", allWeek()),
-                employee("worker2", allWeek()),
-                inactive(employee("gone", allWeek())),
-                notSubmitted(employee("silent", allWeek()))),
-                shifts, List.of(), settings());
+    void uncoveredTimeIsNamedInPlainWords() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "05:30", "17:00", 1)), List.of(
+                person("a", Set.of(), List.of(slot(0, "09:00", "17:00")))));
 
         ScheduleResult result = solveValid(input);
-        assertThat(result.assignments()).extracting(ScheduleResult.Assignment::employeeId)
-                .doesNotContain("gone", "silent");
-        assertThat(result.diagnostics()).extracting(Diagnostic::code).contains("NO_AVAILABILITY_SUBMITTED");
+
+        assertThat(result.gaps()).singleElement().satisfies(g -> {
+            assertThat(g.start()).isEqualTo(t("05:30"));
+            assertThat(g.end()).isEqualTo(t("09:00"));
+        });
+        assertThat(result.diagnostics()).extracting(Diagnostic::message)
+                .contains("Monday 14 05:30–09:00: needs 1 person, nobody is available.");
     }
 
     @Test
-    void fairnessSpreadsHoursEvenlyWithIdenticalAvailability() {
-        List<ShiftData> shifts = new ArrayList<>();
-        for (int d = 0; d < 7; d++) {
-            shifts.add(shift(d + "-Morning", d, "07:00", "11:00", 1, 1));
-            shifts.add(shift(d + "-Evening", d, "18:00", "22:00", 1, 1));
+    void availabilityShorterThanTheMinimumShiftIsNotUsed() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "09:00", "17:00", 1)), List.of(
+                person("short", Set.of(), List.of(slot(0, "09:00", "11:00"))),
+                person("long", Set.of(), List.of(slot(0, "09:00", "17:00")))));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.shifts()).extracting(Shift::employeeId).containsOnly("long");
+    }
+
+    @Test
+    void weeklyCapIncludingApprovedOvertimeIsNeverExceeded() {
+        EmployeeData eager = withOvertime(person("eager", Set.of("OPEN", "CLOSE"), allWeek("07:00", "15:00")), 60);
+        EmployeeData capped = withMaxHours(person("capped", Set.of("OPEN", "CLOSE"), allWeek("07:00", "15:00")), 12);
+        List<be.store.scheduler.scheduling.model.DayPlan> days = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            days.add(day(i, "07:00", "15:00", 1));
         }
-        List<EmployeeData> students = new ArrayList<>();
+        ScheduleResult result = solveValid(input(days, List.of(eager, capped)));
+
+        assertThat(minutes(result).getOrDefault("eager", 0)).isLessThanOrEqualTo(20 * 60 - 60);
+        assertThat(minutes(result).getOrDefault("capped", 0)).isLessThanOrEqualTo(12 * 60);
+        assertThat(result.gaps()).isNotEmpty();
+    }
+
+    @Test
+    void closingThenOpeningTheNextMorningIsNotAllowed() {
+        SchedulingInput input = input(List.of(day(0, "05:30", "21:00", 1), day(1, "05:30", "21:00", 1)), List.of(
+                person("both", Set.of("OPEN", "CLOSE"), List.of(slot(0, "18:00", "21:00"), slot(1, "05:30", "08:30")))));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.shifts()).hasSize(1);
+    }
+
+    @Test
+    void lockedShiftsAreKeptEvenOutsideAvailability() {
+        Shift manual = shift("helper", 0, "05:30", "09:00");
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "05:30", "21:00", 1)), List.of(
+                person("helper", Set.of(), List.of(slot(0, "12:00", "21:00"))),
+                person("other", Set.of(), List.of(slot(0, "09:00", "21:00")))))
+                .withLocked(List.of(manual));
+
+        ScheduleResult result = generator.generate(input);
+
+        assertThat(result.shifts()).contains(manual);
+        assertThat(result.shifts()).filteredOn(s -> s.employeeId().equals("helper")).hasSize(1);
+        assertThat(validator.validate(input, result.shifts())).isEmpty();
+    }
+
+    @Test
+    void nonRespondersAndDeactivatedPeopleAreNeverPlanned() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "09:00", "17:00", 1)), List.of(
+                notSubmitted(person("silent", Set.of(), List.of(slot(0, "09:00", "17:00")))),
+                be.store.scheduler.scheduling.TestData.inactive(person("gone", Set.of(), List.of(slot(0, "09:00", "17:00")))),
+                person("worker", Set.of(), List.of(slot(0, "09:00", "17:00")))));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.shifts()).extracting(Shift::employeeId).containsOnly("worker");
+        assertThat(result.diagnostics()).extracting(Diagnostic::code).contains("NO_AVAILABILITY");
+    }
+
+    @Test
+    void hoursAreSpreadFairlyBetweenIdenticalStudents() {
+        List<be.store.scheduler.scheduling.model.DayPlan> days = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            days.add(dayWithoutSkills(i, "08:00", "18:00", 1));
+        }
+        List<EmployeeData> people = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            students.add(employee("s" + i, allWeek()));
+            people.add(person("s" + i, Set.of(), allWeek("08:00", "18:00")));
         }
-        SchedulingInput input = new SchedulingInput(students, shifts, List.of(), settings());
+        ScheduleResult result = solveValid(input(days, people));
 
-        ScheduleResult result = solveValid(input);
-        IntSummaryStatistics stats = students.stream()
-                .mapToInt(s -> minutesPerEmployee(input, result).getOrDefault(s.id(), 0)).summaryStatistics();
+        IntSummaryStatistics stats = people.stream().mapToInt(p -> minutes(result).getOrDefault(p.id(), 0)).summaryStatistics();
+        assertThat(result.gaps()).isEmpty();
         assertThat(stats.getMax() - stats.getMin()).as("spread in minutes").isLessThanOrEqualTo(4 * 60);
     }
 
     @Test
-    void sampleWeekSolvesAndPassesAllHardRules() throws Exception {
-        SchedulingInput input = new WeekFileLoader().load(Path.of("sample-data/week-51.json"));
-        ScheduleResult result = solveValid(input.withSettings(input.settings().withTimeLimitSeconds(15)));
-        assertThat(result.assignments()).extracting(ScheduleResult.Assignment::employeeId).doesNotContain("ruben", "sofie");
-    }
+    void preferredTimesAreUsedWhenThereIsAChoice() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "09:00", "13:00", 1)), List.of(
+                person("neutral", Set.of(), List.of(slot(0, "09:00", "13:00"))),
+                person("keen", Set.of(), List.of(be.store.scheduler.scheduling.TestData.preferred(0, "09:00", "13:00")))));
 
-    @Test
-    void thursdayWithoutCloserIsInfeasibleWithClearMessage() throws Exception {
-        SchedulingInput input = new WeekFileLoader().load(Path.of("sample-data/week-51-thursday-no-closer.json"));
+        ScheduleResult result = solveValid(input);
 
-        ScheduleResult result = generator.generate(input);
-
-        assertThat(result.status()).isEqualTo(SolverStatus.INFEASIBLE);
-        assertThat(result.assignments()).isEmpty();
-        assertThat(result.diagnostics())
-                .filteredOn(d -> d.severity() == Diagnostic.Severity.ERROR)
-                .allMatch(d -> d.shiftId().equals("THU-Closing"))
-                .anySatisfy(d -> {
-                    assertThat(d.code()).isEqualTo("MISSING_SKILL");
-                    assertThat(d.shiftId()).isEqualTo("THU-Closing");
-                    assertThat(d.skill()).isEqualTo("CLOSE");
-                    assertThat(d.message()).isEqualTo(
-                            "Thursday Closing (17:00–22:00): requires 1 × CLOSE, but nobody with CLOSE is available.");
-                });
-    }
-
-    @Test
-    void notEnoughPeopleIsReportedInPlainLanguage() {
-        ShiftData saturdayMorning = shift("SAT-Morning", 5, "07:00", "13:00", 3, 4);
-        SchedulingInput input = new SchedulingInput(
-                List.of(employee("a", allWeek()), employee("b", allWeek()), employee("c", List.of(slot(5, "09:00", "13:00")))),
-                List.of(saturdayMorning), List.of(), settings());
-
-        ScheduleResult result = generator.generate(input);
-
-        assertThat(result.status()).isEqualTo(SolverStatus.INFEASIBLE);
-        assertThat(result.diagnostics()).extracting(Diagnostic::message)
-                .contains("Saturday Morning (07:00–13:00): needs 3 people, only 2 are available.");
+        assertThat(result.shifts()).extracting(Shift::employeeId).containsExactly("keen");
+        assertThat(result.shifts().getFirst().start()).isEqualTo(LocalTime.of(9, 0));
     }
 }

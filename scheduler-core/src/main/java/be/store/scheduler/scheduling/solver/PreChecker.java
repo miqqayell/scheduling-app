@@ -1,0 +1,95 @@
+package be.store.scheduler.scheduling.solver;
+
+import be.store.scheduler.scheduling.model.DayPlan;
+import be.store.scheduler.scheduling.model.Diagnostic;
+import be.store.scheduler.scheduling.model.EmployeeData;
+import be.store.scheduler.scheduling.model.SchedulingInput;
+import be.store.scheduler.scheduling.time.DayGrid;
+import be.store.scheduler.scheduling.time.Labels;
+import be.store.scheduler.scheduling.time.Ranges;
+
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class PreChecker {
+
+    public List<Diagnostic> check(SchedulingInput input) {
+        List<Diagnostic> out = new ArrayList<>();
+        List<String> silent = input.employees().stream()
+                .filter(e -> e.active() && !e.submitted())
+                .map(EmployeeData::name)
+                .toList();
+        if (!silent.isEmpty()) {
+            out.add(Diagnostic.info("NO_AVAILABILITY",
+                    Labels.people(silent.size()) + " did not fill in availability and count as not available: "
+                            + String.join(", ", silent)));
+        }
+
+        for (DayPlan day : input.days()) {
+            DayGrid grid = new DayGrid(day, input.settings().slotMinutes());
+            LocalTime rangeStart = null;
+            LocalTime rangeEnd = null;
+            int rangeNeeded = 0;
+            int rangeAvailable = 0;
+            for (DayGrid.Slot slot : grid.slots()) {
+                int available = availableCount(input, day, slot.start(), slot.end(), null);
+                boolean short_ = available < slot.needed();
+                if (short_ && rangeStart != null && rangeNeeded == slot.needed() && rangeAvailable == available) {
+                    rangeEnd = slot.end();
+                    continue;
+                }
+                if (rangeStart != null) {
+                    out.add(shortage(day, rangeStart, rangeEnd, rangeNeeded, rangeAvailable));
+                    rangeStart = null;
+                }
+                if (short_) {
+                    rangeStart = slot.start();
+                    rangeEnd = slot.end();
+                    rangeNeeded = slot.needed();
+                    rangeAvailable = available;
+                }
+            }
+            if (rangeStart != null) {
+                out.add(shortage(day, rangeStart, rangeEnd, rangeNeeded, rangeAvailable));
+            }
+
+            skillCheck(input, day, grid.first(), day.openingSkill(), "NO_OPENER_AVAILABLE", "open", out);
+            skillCheck(input, day, grid.last(), day.closingSkill(), "NO_CLOSER_AVAILABLE", "close", out);
+        }
+        return out;
+    }
+
+    static int availableCount(SchedulingInput input, DayPlan day, LocalTime from, LocalTime to, String skill) {
+        int count = 0;
+        for (EmployeeData e : input.employees()) {
+            if (!e.hasSkill(skill)) {
+                continue;
+            }
+            boolean locked = input.lockedFor(e.id(), day.date()).filter(s -> s.covers(from, to)).isPresent();
+            boolean usable = e.isSchedulable() && Ranges.usable(e, day, input.settings().minShiftMinutes()).stream()
+                    .anyMatch(r -> r.contains(from, to));
+            if (e.active() && (locked || usable)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Diagnostic shortage(DayPlan day, LocalTime start, LocalTime end, int needed, int available) {
+        String who = available == 0 ? "nobody is available" : "only " + Labels.people(available) + (available == 1 ? " is" : " are") + " available";
+        return Diagnostic.error("NOT_ENOUGH_AVAILABLE", day.date(),
+                Labels.day(day.date()) + " " + Labels.range(start, end) + ": needs " + Labels.people(needed) + ", " + who + ".");
+    }
+
+    private static void skillCheck(SchedulingInput input, DayPlan day, DayGrid.Slot slot, String skill, String code,
+                                   String verb, List<Diagnostic> out) {
+        if (skill == null || slot.needed() == 0) {
+            return;
+        }
+        if (availableCount(input, day, slot.start(), slot.end(), skill) == 0) {
+            out.add(Diagnostic.error(code, day.date(), Labels.day(day.date()) + ": nobody who can " + verb + " ("
+                    + input.skillName(skill) + ") is available at " + Labels.time(verb.equals("open") ? slot.start() : slot.end()) + "."));
+        }
+    }
+}

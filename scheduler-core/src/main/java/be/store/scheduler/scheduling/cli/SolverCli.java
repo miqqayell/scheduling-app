@@ -1,6 +1,6 @@
 package be.store.scheduler.scheduling.cli;
 
-import be.store.scheduler.scheduling.io.WeekFileLoader;
+import be.store.scheduler.scheduling.io.WeekFiles;
 import be.store.scheduler.scheduling.model.ScheduleResult;
 import be.store.scheduler.scheduling.model.SchedulingInput;
 import be.store.scheduler.scheduling.solver.CpSatScheduleGenerator;
@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 public final class SolverCli {
+
     private SolverCli() {
     }
 
@@ -22,40 +23,30 @@ public final class SolverCli {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
         if (args.length < 1) {
             out.println("Usage: SolverCli <week.json> [timeLimitSeconds]");
-            System.exit(2);
+            return;
         }
         Path file = Path.of(args[0]).toAbsolutePath().normalize();
         if (!Files.isRegularFile(file)) {
             out.println("File not found: " + file);
             out.println("Relative paths are resolved from the folder you run mvn in.");
-            out.println("Start from scheduler-core/sample-data/real-week-template.json (copy it, fill it in).");
             return;
         }
         SchedulingInput input;
         try {
-            input = new WeekFileLoader().load(file);
+            input = new WeekFiles().load(file);
         } catch (IOException | IllegalArgumentException e) {
+            String message = e.getMessage() == null ? e.toString() : e.getMessage();
             out.println("Could not read " + file.getFileName() + ":");
-            out.println("  " + firstLine(e.getMessage()));
+            out.println("  " + message.lines().findFirst().orElse(message));
             return;
         }
         if (args.length > 1) {
             input = input.withSettings(input.settings().withTimeLimitSeconds(Integer.parseInt(args[1])));
         }
-
         ScheduleResult result = new CpSatScheduleGenerator().generate(input);
         List<Violation> violations = result.hasSchedule()
-                ? new HardConstraintValidator().validate(input, result.assignments())
+                ? new HardConstraintValidator().validate(input, result.shifts())
                 : List.of();
-
         new SchedulePrinter(out).print(input, result, violations);
-    }
-
-    private static String firstLine(String message) {
-        if (message == null) {
-            return "unknown error";
-        }
-        int nl = message.indexOf('\n');
-        return nl > 0 ? message.substring(0, nl) : message;
     }
 }

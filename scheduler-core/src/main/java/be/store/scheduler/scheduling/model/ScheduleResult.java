@@ -4,12 +4,15 @@ import java.util.List;
 
 public record ScheduleResult(
         SolverStatus status,
-        List<Assignment> assignments,
+        List<Shift> shifts,
+        List<Gap> gaps,
         long objectiveValue,
         long durationMs,
         List<Diagnostic> diagnostics) {
+
     public ScheduleResult {
-        assignments = assignments == null ? List.of() : List.copyOf(assignments);
+        shifts = shifts == null ? List.of() : List.copyOf(shifts);
+        gaps = gaps == null ? List.of() : List.copyOf(gaps);
         diagnostics = diagnostics == null ? List.of() : List.copyOf(diagnostics);
     }
 
@@ -17,6 +20,7 @@ public record ScheduleResult(
         return status == SolverStatus.OPTIMAL || status == SolverStatus.FEASIBLE;
     }
 
-    public record Assignment(String employeeId, String shiftId) {
+    public boolean fullyCovered() {
+        return hasSchedule() && gaps.isEmpty();
     }
 }

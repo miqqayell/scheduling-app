@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<div th:fragment="running" class="panel generating mt-3" role="status"
+     th:attr="hx-get=@{/admin/weeks/{id}/run-status(id=${week.id})}" hx-trigger="every 1s" hx-swap="outerHTML">
+    <div class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></div>
+    <div>
+        <strong th:text="#{generate.running}">Generating the schedule…</strong>
+        <div class="small text-body-secondary" th:text="#{generate.running.hint}"></div>
+    </div>
+</div>
+</body>
+</html>

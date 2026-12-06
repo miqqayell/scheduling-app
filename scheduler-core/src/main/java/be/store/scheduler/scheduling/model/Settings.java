@@ -1,35 +1,46 @@
 package be.store.scheduler.scheduling.model;
 
 public record Settings(
+        int slotMinutes,
+        int minShiftMinutes,
+        int maxShiftMinutes,
         int defaultMaxMinutesPerWeek,
         int maxMinutesPerDay,
-        int maxShiftsPerDay,
         int minRestMinutes,
         int maxConsecutiveDays,
         int solverTimeLimitSeconds,
         int numSearchWorkers,
         Weights weights) {
+
     public Settings {
+        if (slotMinutes <= 0 || 60 % slotMinutes != 0) {
+            throw new IllegalArgumentException("slotMinutes must divide 60");
+        }
+        if (minShiftMinutes > maxShiftMinutes) {
+            throw new IllegalArgumentException("minShiftMinutes must not exceed maxShiftMinutes");
+        }
         weights = weights == null ? Weights.defaults() : weights;
     }
 
     public static Settings defaults() {
-        return new Settings(20 * 60, 9 * 60, 2, 11 * 60, 5, 10, 0, Weights.defaults());
-    }
-
-    public Settings withWeights(Weights newWeights) {
-        return new Settings(defaultMaxMinutesPerWeek, maxMinutesPerDay, maxShiftsPerDay, minRestMinutes,
-                maxConsecutiveDays, solverTimeLimitSeconds, numSearchWorkers, newWeights);
+        return new Settings(30, 3 * 60, 510, 20 * 60, 9 * 60, 11 * 60, 5, 10, 0, Weights.defaults());
     }
 
     public Settings withTimeLimitSeconds(int seconds) {
-        return new Settings(defaultMaxMinutesPerWeek, maxMinutesPerDay, maxShiftsPerDay, minRestMinutes,
-                maxConsecutiveDays, seconds, numSearchWorkers, weights);
+        return new Settings(slotMinutes, minShiftMinutes, maxShiftMinutes, defaultMaxMinutesPerWeek, maxMinutesPerDay,
+                minRestMinutes, maxConsecutiveDays, seconds, numSearchWorkers, weights);
     }
 
-    public record Weights(int minHoursShortfall, int fairnessDeviation, int preferredSlot) {
+    public Settings withWeights(Weights newWeights) {
+        return new Settings(slotMinutes, minShiftMinutes, maxShiftMinutes, defaultMaxMinutesPerWeek, maxMinutesPerDay,
+                minRestMinutes, maxConsecutiveDays, solverTimeLimitSeconds, numSearchWorkers, newWeights);
+    }
+
+    public record Weights(int uncovered, int overstaffed, int minHoursShortfall, int fairnessDeviation,
+                          int preferredSlot) {
+
         public static Weights defaults() {
-            return new Weights(10, 2, 1);
+            return new Weights(100, 2, 10, 2, 1);
         }
     }
 }

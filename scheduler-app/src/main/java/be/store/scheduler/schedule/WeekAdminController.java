@@ -4,7 +4,17 @@ import be.store.scheduler.availability.AvailabilityService;
 import be.store.scheduler.common.BusinessRuleException;
 import be.store.scheduler.rules.SettingsService;
 import be.store.scheduler.web.Flash;
+import be.store.scheduler.auth.CurrentUser;
+import be.store.scheduler.scheduling.GenerationService;
+import be.store.scheduler.scheduling.ScheduleViewService;
+import be.store.scheduler.scheduling.SolverRun;
+import be.store.scheduler.scheduling.io.WeekFiles;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,10 +44,15 @@ public class WeekAdminController {
     private final StoreCalendar calendar;
     private final SettingsService settingsService;
     private final Clock clock;
+    private final GenerationService generation;
+    private final ScheduleViewService scheduleViews;
 
     public WeekAdminController(ScheduleWeekService weekService, ScheduleWeekRepository weeks,
                                AvailabilityService availabilityService, StoreCalendar calendar,
-                               SettingsService settingsService, Clock clock) {
+                               SettingsService settingsService, Clock clock, GenerationService generation,
+                               ScheduleViewService scheduleViews) {
+        this.generation = generation;
+        this.scheduleViews = scheduleViews;
         this.weekService = weekService;
         this.weeks = weeks;
         this.availabilityService = availabilityService;
@@ -87,10 +102,41 @@ public class WeekAdminController {
     public String show(@PathVariable Long id, Model model) {
         ScheduleWeek week = weekService.get(id);
         model.addAttribute("week", week);
+        model.addAttribute("draft", scheduleViews.draft(id));
         model.addAttribute("matrix", availabilityService.matrix(week.getWeekStart()));
         model.addAttribute("deadline", week.getAvailabilityDeadline().atZone(Weeks.ZONE));
         model.addAttribute("deadlinePassed", week.isDeadlinePassed(Instant.now(clock)));
         return "admin/week";
+    }
+
+    @PostMapping("/{id}/generate")
+    public String generate(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user, RedirectAttributes redirect) {
+        try {
+            generation.start(id, user.id());
+        } catch (BusinessRuleException e) {
+            Flash.error(redirect, e.messageKey());
+        }
+        return "redirect:/admin/weeks/" + id;
+    }
+
+    @GetMapping("/{id}/run-status")
+    public String runStatus(@PathVariable Long id, Model model, HttpServletResponse response) {
+        boolean running = generation.latest(id).map(SolverRun::isRunning).orElse(false);
+        if (!running) {
+            response.setHeader("HX-Refresh", "true");
+        }
+        model.addAttribute("week", weekService.get(id));
+        return "admin/week-running :: running";
+    }
+
+    @GetMapping(value = "/{id}/solver-input.json", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> solverInput(@PathVariable Long id) {
+        ScheduleWeek week = weekService.get(id);
+        String body = new WeekFiles().write(generation.currentInput(id),
+                "Week " + week.isoWeek() + " (" + week.getWeekStart() + "), exported from Store Schedule");
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"week-" + week.isoWeek() + "-" + week.getWeekStart().getYear() + ".json\"")
+                .body(body);
     }
 
     @PostMapping("/{id}/days/{date}")

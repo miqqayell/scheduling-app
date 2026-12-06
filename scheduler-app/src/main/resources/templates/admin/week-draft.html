@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<section th:fragment="draft" class="mt-4" th:with="run=${draft.run().orElse(null)}">
+
+    <div th:if="${run != null and !run.running and !run.hasSchedule()}" class="alert alert-danger" role="alert">
+        <strong th:text="#{generate.failed}">The schedule could not be made.</strong>
+        <ul class="mb-0 mt-1">
+            <li th:each="n : ${draft.notes()}" th:if="${n.severity() == 'ERROR'}" th:text="${n.message()}"></li>
+        </ul>
+    </div>
+
+    <th:block th:if="${draft.hasShifts()}">
+        <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-2">
+            <div>
+                <h2 class="h4 mb-0" th:text="#{draft.title}">Draft schedule</h2>
+                <div class="small text-body-secondary">
+                    <span th:if="${run != null and run.durationMs != null}"
+                          th:text="#{draft.generatedIn(${#numbers.formatDecimal(run.durationMs / 1000.0, 1, 1)})}">Generated in 4.2 s</span>
+                    ·
+                    <span th:text="#{draft.hours(${@hours.format(draft.plannedMinutes())})}">108 h planned</span>
+                </div>
+            </div>
+            <span th:if="${draft.fullyCovered()}" class="state-chip state-submitted" th:text="#{draft.allCovered}">Every half hour covered</span>
+            <span th:unless="${draft.fullyCovered()}" class="state-chip state-missing"
+                  th:text="#{draft.gapCount(${draft.gaps().size()})}">2 gaps</span>
+        </div>
+
+        <div th:if="${!draft.gaps().isEmpty()}" class="alert alert-danger py-2" role="alert">
+            <strong th:text="#{draft.gaps.title}">Not covered</strong>
+            <ul class="mb-1 mt-1">
+                <li th:each="g : ${draft.gaps()}" th:text="${g}"></li>
+            </ul>
+            <div class="small" th:each="n : ${draft.notes()}" th:if="${n.severity() == 'ERROR'}" th:text="|${#messages.msg('draft.why')} ${n.message()}|"></div>
+            <div class="small mt-1" th:text="#{draft.gaps.fix}"></div>
+        </div>
+
+        <div class="draft-grid-wrap">
+            <div class="draft-grid">
+                <div class="draft-day" th:each="d : ${draft.days()}">
+                    <div class="draft-day-head">
+                        <div class="fw-semibold" th:text="${#temporals.format(d.date(), 'EEE d')}">Mon 7</div>
+                        <div class="small text-body-secondary"
+                             th:text="|${#temporals.format(d.opensAt(), 'HH:mm')}–${#temporals.format(d.closesAt(), 'HH:mm')}|">05:30–21:00</div>
+                        <div class="coverage-strip" th:attr="aria-label=#{draft.coverage}">
+                            <span th:each="c : ${d.cells()}" th:class="|cov cov-${c.state()}|"
+                                  th:title="|${#temporals.format(c.start(), 'HH:mm')}–${#temporals.format(c.end(), 'HH:mm')}: ${c.planned()} / ${c.needed()}|"></span>
+                        </div>
+                    </div>
+                    <div class="shift-card" th:each="c : ${d.cards()}" th:classappend="${c.locked()} ? locked">
+                        <div class="shift-time" th:text="|${#temporals.format(c.start(), 'HH:mm')} – ${#temporals.format(c.end(), 'HH:mm')}|">05:30 – 14:00</div>
+                        <div class="shift-name">
+                            <span th:text="${c.name()}">Lena Maes</span>
+                            <span th:if="${c.preferred()}" class="pref-star" th:title="#{availability.preferred}">★</span>
+                        </div>
+                        <div>
+                            <th:block th:each="s : ${c.skills()}">
+                                <span th:replace="~{fragments/layout :: skillBadge(${s.code}, ${s.letter}, ${s.label})}"></span>
+                            </th:block>
+                            <span class="small text-body-secondary" th:text="${@hours.format(c.minutes())}">8.5 h</span>
+                        </div>
+                    </div>
+                    <div class="gap-card" th:each="g : ${d.gaps()}" th:text="${g}">05:30–07:00 nobody</div>
+                </div>
+            </div>
+        </div>
+        <p class="small text-body-secondary mt-2" th:text="#{draft.legend}"></p>
+
+        <details class="panel mt-3 how-decided" open>
+            <summary class="h5 mb-0" th:text="#{draft.how.title}">How it was decided</summary>
+            <div class="row g-4 mt-1">
+                <div class="col-lg-4">
+                    <h3 class="h6" th:text="#{draft.how.rules}">Rules it had to follow</h3>
+                    <ul class="rule-list">
+                        <li><span class="ok">✓</span> <span th:text="#{draft.rule.availability}">Only inside availability</span></li>
+                        <li><span class="ok">✓</span> <span th:text="#{draft.rule.length(${@hours.format(draft.rules().minShift())}, ${@hours.format(draft.rules().maxShift())})}">Shifts 3–8.5 h</span></li>
+                        <li><span class="ok">✓</span> <span th:text="#{draft.rule.week(${@hours.format(draft.rules().maxWeek())})}">Max 20 h a week</span></li>
+                        <li><span class="ok">✓</span> <span th:text="#{draft.rule.day(${@hours.format(draft.rules().maxDay())})}">Max 9 h a day</span></li>
+                        <li><span class="ok">✓</span> <span th:text="#{draft.rule.rest(${@hours.format(draft.rules().minRest())})}">11 h rest</span></li>
+                        <li><span class="ok">✓</span> <span th:text="#{draft.rule.inRow(${draft.rules().maxDaysInRow()})}">Max 5 days in a row</span></li>
+                        <li th:if="${!draft.rules().openingSkill().isEmpty()}"><span class="ok">✓</span>
+                            <span th:text="#{draft.rule.opener(${draft.rules().openingSkill()})}">Opener</span></li>
+                        <li th:if="${!draft.rules().closingSkill().isEmpty()}"><span class="ok">✓</span>
+                            <span th:text="#{draft.rule.closer(${draft.rules().closingSkill()})}">Closer</span></li>
+                    </ul>
+                    <div th:if="${!draft.violations().isEmpty()}" class="alert alert-warning py-2 small">
+                        <strong th:text="#{draft.violations}">Broken by hand:</strong>
+                        <ul class="mb-0"><li th:each="v : ${draft.violations()}" th:text="${v}"></li></ul>
+                    </div>
+                    <h3 class="h6 mt-3" th:text="#{draft.how.goals}">Then it tried to</h3>
+                    <ol class="small ps-3">
+                        <li th:text="#{draft.goal.cover}">Cover every half hour</li>
+                        <li th:text="#{draft.goal.min}">Give people their minimum hours</li>
+                        <li th:text="#{draft.goal.fair}">Spread hours fairly, core staff first</li>
+                        <li th:text="#{draft.goal.preferred}">Use preferred times</li>
+                        <li th:text="#{draft.goal.noExtra}">Not plan more people than needed</li>
+                    </ol>
+                </div>
+                <div class="col-lg-8">
+                    <h3 class="h6" th:text="#{draft.how.people}">Hours per person</h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle hours-table">
+                            <thead>
+                            <tr>
+                                <th th:text="#{employees.col.name}">Name</th>
+                                <th class="text-end" th:text="#{draft.col.planned}">Planned</th>
+                                <th class="text-end" th:text="#{draft.col.available}">Could work</th>
+                                <th class="text-end" th:text="#{draft.col.max}">Max</th>
+                                <th class="text-end" th:text="#{draft.col.preferred}">Preferred used</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="p : ${draft.people()}">
+                                <td>
+                                    <span th:text="${p.name()}">Name</span>
+                                    <span th:if="${p.core()}" class="badge text-bg-light border" th:text="#{employees.core}">core</span>
+                                    <th:block th:each="s : ${p.skills()}">
+                                        <span th:replace="~{fragments/layout :: skillBadge(${s.code}, ${s.letter}, ${s.label})}"></span>
+                                    </th:block>
+                                </td>
+                                <td class="text-end fw-semibold" th:text="${@hours.format(p.planned())}">20 h</td>
+                                <td class="text-end" th:text="${@hours.format(p.available())}">40 h</td>
+                                <td class="text-end" th:text="${@hours.format(p.cap())}">20 h</td>
+                                <td class="text-end" th:text="${p.preferredUsed() > 0} ? ${@hours.format(p.preferredUsed())} : '–'">6 h</td>
+                                <td class="hours-bar-cell">
+                                    <meter class="hours-meter" min="0" th:max="${p.cap() == 0 ? 1 : p.cap()}" th:value="${p.planned()}"
+                                           th:high="${p.cap() == 0 ? 1 : p.cap() - 60}" th:optimum="${p.cap() == 0 ? 1 : p.cap() / 2}"></meter>
+                                    <div class="small text-warning-emphasis" th:if="${p.belowMin()}" th:text="#{draft.belowMin(${@hours.format(p.min())})}"></div>
+                                    <div class="small text-body-secondary" th:if="${p.available() == 0}" th:text="#{draft.noAvailability}"></div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="small text-body-secondary" th:each="n : ${draft.notes()}" th:if="${n.severity() == 'INFO'}" th:text="${n.message()}"></div>
+                    <p class="small mt-2 mb-0">
+                        <a th:href="@{/admin/weeks/{id}/solver-input.json(id=${week.id})}" hx-boost="false" th:text="#{draft.download}">Download the generator input</a>
+                        <span class="text-body-secondary" th:text="#{draft.download.hint}"></span>
+                    </p>
+                </div>
+            </div>
+        </details>
+    </th:block>
+</section>
+</body>
+</html>

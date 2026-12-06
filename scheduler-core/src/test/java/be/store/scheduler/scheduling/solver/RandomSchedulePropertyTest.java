@@ -1,96 +1,98 @@
 package be.store.scheduler.scheduling.solver;
 
 import be.store.scheduler.scheduling.model.AvailabilitySlot;
+import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
-import be.store.scheduler.scheduling.model.LockedAssignment;
 import be.store.scheduler.scheduling.model.ScheduleResult;
 import be.store.scheduler.scheduling.model.SchedulingInput;
-import be.store.scheduler.scheduling.model.ShiftData;
-import be.store.scheduler.scheduling.model.SolverStatus;
+import be.store.scheduler.scheduling.model.Shift;
+import be.store.scheduler.scheduling.validation.CoverageCheck;
 import be.store.scheduler.scheduling.validation.HardConstraintValidator;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
+import static be.store.scheduler.scheduling.TestData.MONDAY;
+import static be.store.scheduler.scheduling.TestData.SKILLS;
 import static be.store.scheduler.scheduling.TestData.settings;
-import static be.store.scheduler.scheduling.TestData.shift;
-import static be.store.scheduler.scheduling.TestData.slot;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RandomSchedulePropertyTest {
-    private static final String[] SKILLS = {"OPEN", "CLOSE", "CASH_COUNT", "BAKERY"};
-    private static final String[][] RANGES = {
-            {"07:00", "13:00"}, {"13:00", "17:00"}, {"17:00", "22:00"}, {"07:00", "17:00"}, {"13:00", "22:00"},
-            {"07:00", "22:00"}, {"07:00", "22:00"}, {"07:00", "22:00"}, {"09:00", "15:00"}, {"18:00", "22:00"}};
 
     private final ScheduleGenerator generator = new CpSatScheduleGenerator();
     private final HardConstraintValidator validator = new HardConstraintValidator();
 
     @Test
-    void everySolverScheduleSatisfiesAllHardRules() {
-        int schedulesFound = 0;
-        for (long seed = 1; seed <= 40; seed++) {
+    void everyGeneratedScheduleKeepsAllPersonalRulesAndReportsItsGapsHonestly() {
+        int fullyCovered = 0;
+        for (long seed = 1; seed <= 25; seed++) {
             Random rnd = new Random(seed);
             SchedulingInput input = randomWeek(rnd);
             ScheduleResult result = generator.generate(input);
 
-            assertThat(result.status()).as("seed %d", seed).isNotIn(SolverStatus.ERROR);
-            if (result.hasSchedule()) {
-                schedulesFound++;
-                assertThat(validator.validate(input, result.assignments())).as("seed %d", seed).isEmpty();
-            } else {
-                assertThat(result.assignments()).isEmpty();
-                assertThat(result.diagnostics()).as("an infeasible week must explain itself (seed %d)", seed).isNotEmpty();
+            assertThat(result.hasSchedule()).as("seed %d: %s", seed, result.diagnostics()).isTrue();
+            assertThat(validator.validate(input, result.shifts())).as("seed %d", seed).isEmpty();
+            assertThat(result.gaps()).as("seed %d", seed).isEqualTo(CoverageCheck.gaps(input, result.shifts()));
+            for (Shift s : result.shifts()) {
+                assertThat(s.minutes()).isBetween(input.settings().minShiftMinutes(), input.settings().maxShiftMinutes());
+            }
+            if (result.gaps().isEmpty()) {
+                fullyCovered++;
             }
         }
-        System.out.println("Random weeks with a schedule: " + schedulesFound + " / 40");
-        assertThat(schedulesFound).as("the generator should produce enough feasible weeks to be meaningful").isGreaterThanOrEqualTo(10);
+        System.out.println("Random weeks fully covered: " + fullyCovered + " / 25");
+        assertThat(fullyCovered).isGreaterThanOrEqualTo(8);
     }
 
     private static SchedulingInput randomWeek(Random rnd) {
-        List<ShiftData> shifts = new ArrayList<>();
-        int days = 3 + rnd.nextInt(3);
-        for (int d = 0; d < days; d++) {
-            shifts.add(shift(d + "-Morning", d, "07:00", "13:00", 1 + rnd.nextInt(2), 3, "OPEN:1"));
-            shifts.add(shift(d + "-Afternoon", d, "13:00", "17:00", rnd.nextInt(2), 2));
-            shifts.add(rnd.nextBoolean()
-                    ? shift(d + "-Closing", d, "17:00", "22:00", 2, 3, "CLOSE:1", "CASH_COUNT:1")
-                    : shift(d + "-Closing", d, "17:00", "22:00", 1, 2, "CLOSE:1"));
+        int dayCount = 3 + rnd.nextInt(3);
+        List<DayPlan> days = new ArrayList<>();
+        for (int d = 0; d < dayCount; d++) {
+            LocalTime opens = rnd.nextBoolean() ? LocalTime.of(5, 30) : LocalTime.of(6, 30);
+            List<DayPlan.CoverageNeed> needs = new ArrayList<>();
+            needs.add(new DayPlan.CoverageNeed(opens, LocalTime.of(21, 0), 1));
+            if (rnd.nextInt(3) == 0) {
+                needs.add(new DayPlan.CoverageNeed(LocalTime.of(11, 0), LocalTime.of(15, 0), 2));
+            }
+            days.add(new DayPlan(MONDAY.plusDays(d), opens, LocalTime.of(21, 0), needs, "OPEN", "CLOSE"));
         }
-
-        List<EmployeeData> employees = new ArrayList<>();
-        int count = 12 + rnd.nextInt(7);
+        List<EmployeeData> people = new ArrayList<>();
+        int count = 8 + rnd.nextInt(6);
         for (int i = 0; i < count; i++) {
+            int pattern = rnd.nextInt(4);
             Set<String> skills = new HashSet<>();
-            for (String skill : SKILLS) {
-                if (rnd.nextDouble() < 0.4) {
-                    skills.add(skill);
-                }
+            if ((pattern == 0 || pattern == 3) && rnd.nextDouble() < 0.8) {
+                skills.add("OPEN");
+            }
+            if ((pattern == 2 || pattern == 3) && rnd.nextDouble() < 0.8) {
+                skills.add("CLOSE");
             }
             List<AvailabilitySlot> slots = new ArrayList<>();
-            for (int d = 0; d < days; d++) {
-                if (rnd.nextDouble() < 0.8) {
-                    String[] r = RANGES[rnd.nextInt(RANGES.length)];
-                    slots.add(slot(d, r[0], r[1]));
+            for (DayPlan day : days) {
+                if (rnd.nextDouble() < 0.65) {
+                    LocalTime from = switch (pattern) {
+                        case 0, 3 -> day.opensAt();
+                        case 1 -> LocalTime.of(9 + rnd.nextInt(3), 0);
+                        default -> LocalTime.of(13 + rnd.nextInt(3), 0);
+                    };
+                    LocalTime to = switch (pattern) {
+                        case 0 -> LocalTime.of(12 + rnd.nextInt(3), 0);
+                        case 1 -> LocalTime.of(15 + rnd.nextInt(3), 0);
+                        default -> day.closesAt();
+                    };
+                    slots.add(new AvailabilitySlot(day.date(), from, to, rnd.nextInt(4) == 0));
                 }
             }
             Integer max = rnd.nextDouble() < 0.2 ? (8 + rnd.nextInt(12)) * 60 : null;
-            Integer min = rnd.nextDouble() < 0.3 ? 8 * 60 : null;
-            boolean active = rnd.nextDouble() > 0.05;
-            boolean submitted = rnd.nextDouble() > 0.1;
-            int overtime = rnd.nextDouble() < 0.1 ? 30 : 0;
-            employees.add(new EmployeeData("e" + i, "Employee " + i, skills, min, max, rnd.nextDouble() < 0.2,
-                    active, submitted, overtime, slots));
+            people.add(new EmployeeData("e" + i, "Person " + i, skills, rnd.nextDouble() < 0.2 ? 6 * 60 : null, max,
+                    rnd.nextDouble() < 0.2, rnd.nextDouble() > 0.05, rnd.nextDouble() > 0.1,
+                    rnd.nextDouble() < 0.1 ? 30 : 0, slots));
         }
-
-        List<LockedAssignment> locked = new ArrayList<>();
-        if (rnd.nextBoolean()) {
-            locked.add(LockedAssignment.exclude("e" + rnd.nextInt(count), shifts.get(rnd.nextInt(shifts.size())).id()));
-        }
-        return new SchedulingInput(employees, shifts, locked, settings().withTimeLimitSeconds(3));
+        return new SchedulingInput(days, people, List.of(), SKILLS, settings().withTimeLimitSeconds(2));
     }
 }

@@ -1,52 +1,333 @@
 {
-  "description": "Demo week 51 (14–20 Dec 2026). Made-up but realistic: 3 senior students, 10 students, 1 deactivated, 1 who did not submit. Times HH:mm-HH:mm, '*' = preferred.",
+  "description": "Demo week (invented people). Store 05:30/06:30-21:00, 1 person always, 2 at weekend lunch. Availability: 'HH:mm-HH:mm', 'HH:mm-' = until closing, '-HH:mm' = from opening, 'all', '*' = preferred.",
   "weekStart": "2026-12-14",
   "settings": {
-    "defaultMaxHoursPerWeek": 20,
+    "slotMinutes": 30,
+    "minShiftHours": 3,
+    "maxShiftHours": 8.5,
+    "maxHoursPerWeek": 20,
     "maxHoursPerDay": 9,
-    "maxShiftsPerDay": 2,
     "minRestHours": 11,
     "maxConsecutiveDays": 5,
-    "solverTimeLimitSeconds": 10
+    "timeLimitSeconds": 10
   },
-  "shiftTemplates": [
-    { "name": "Morning",   "days": ["ALL"], "start": "07:00", "end": "13:00", "minStaff": 2, "maxStaff": 3, "requires": { "OPEN": 1 } },
-    { "name": "Afternoon", "days": ["ALL"], "start": "13:00", "end": "17:00", "minStaff": 1, "maxStaff": 2, "requires": {} },
-    { "name": "Closing",   "days": ["ALL"], "start": "17:00", "end": "22:00", "minStaff": 2, "maxStaff": 3, "requires": { "CLOSE": 1, "CASH_COUNT": 1, "BAKERY": 1 } }
-  ],
+  "openingSkill": "OPEN",
+  "closingSkill": "CLOSE",
+  "skills": {
+    "OPEN": "Open the store",
+    "CLOSE": "Close the store",
+    "CASH_COUNT": "Count the cash",
+    "BAKERY": "Bakery for tomorrow"
+  },
+  "days": {
+    "MON": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "TUE": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "WED": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "THU": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "FRI": {
+      "hours": "05:30-21:00",
+      "needs": [
+        "05:30-21:00 1"
+      ]
+    },
+    "SAT": {
+      "hours": "06:30-21:00",
+      "needs": [
+        "06:30-21:00 1",
+        "11:00-15:00 2"
+      ]
+    },
+    "SUN": {
+      "hours": "06:30-21:00",
+      "needs": [
+        "06:30-21:00 1",
+        "11:00-15:00 2"
+      ]
+    }
+  },
   "employees": [
-    { "id": "mikayel", "name": "Mikayel G.", "role": "SENIOR_STUDENT", "skills": ["OPEN", "CLOSE", "CASH_COUNT"], "coreStaff": true, "minHoursPerWeek": 12,
-      "availability": { "MON": ["07:00-13:00"], "TUE": ["17:00-22:00*"], "WED": ["07:00-13:00"], "THU": ["17:00-22:00"], "FRI": ["07:00-22:00"], "SAT": ["07:00-13:00"] } },
-    { "id": "dana", "name": "Dana P.", "role": "SENIOR_STUDENT", "skills": ["OPEN", "CLOSE", "CASH_COUNT", "BAKERY"], "coreStaff": true, "minHoursPerWeek": 12,
-      "availability": { "MON": ["13:00-22:00"], "TUE": ["07:00-13:00*"], "WED": ["17:00-22:00"], "THU": ["07:00-22:00"], "SAT": ["17:00-22:00"], "SUN": ["07:00-22:00"] } },
-    { "id": "ali", "name": "Ali R.", "role": "SENIOR_STUDENT", "skills": ["OPEN", "CLOSE", "CASH_COUNT", "BAKERY"], "coreStaff": true, "minHoursPerWeek": 12,
-      "availability": { "MON": ["17:00-22:00"], "TUE": ["07:00-17:00"], "WED": ["07:00-13:00"], "THU": ["17:00-22:00*"], "FRI": ["17:00-22:00"], "SUN": ["13:00-22:00"] } },
-
-    { "id": "lotte", "name": "Lotte V.", "role": "STUDENT", "skills": ["BAKERY"],
-      "availability": { "MON": ["17:00-22:00"], "TUE": ["17:00-22:00"], "WED": ["17:00-22:00"], "FRI": ["13:00-22:00"], "SAT": ["17:00-22:00*"], "SUN": ["17:00-22:00"] } },
-    { "id": "noor", "name": "Noor B.", "role": "STUDENT", "skills": ["OPEN"],
-      "availability": { "MON": ["07:00-13:00"], "THU": ["07:00-13:00"], "FRI": ["07:00-13:00*"], "SAT": ["07:00-17:00"], "SUN": ["07:00-13:00"] } },
-    { "id": "sam", "name": "Sam D.", "role": "STUDENT", "skills": ["CLOSE", "CASH_COUNT"],
-      "availability": { "TUE": ["13:00-22:00"], "WED": ["17:00-22:00"], "FRI": ["17:00-22:00"], "SAT": ["17:00-22:00"], "SUN": ["17:00-22:00"] } },
-    { "id": "lucas", "name": "Lucas M.", "role": "STUDENT", "skills": ["OPEN"],
-      "availability": { "TUE": ["07:00-13:00"], "WED": ["07:00-17:00"], "SAT": ["07:00-13:00"], "SUN": ["07:00-13:00"] } },
-    { "id": "anna", "name": "Anna D.", "role": "STUDENT", "skills": [],
-      "availability": { "MON": ["07:00-17:00"], "TUE": ["07:00-13:00"], "THU": ["13:00-22:00"], "SAT": ["07:00-17:00*"] } },
-    { "id": "yasmine", "name": "Yasmine E.", "role": "STUDENT", "skills": [],
-      "availability": { "MON": ["13:00-22:00"], "WED": ["13:00-22:00"], "FRI": ["13:00-22:00"], "SUN": ["13:00-17:00"] } },
-    { "id": "emma", "name": "Emma L.", "role": "STUDENT", "skills": [], "maxHoursPerWeek": 12,
-      "note": "Exam on Thursday afternoon, fewer hours please",
-      "availability": { "TUE": ["13:00-22:00"], "THU": ["07:00-13:00"], "SAT": ["13:00-22:00"], "SUN": ["07:00-13:00"] } },
-    { "id": "milan", "name": "Milan S.", "role": "STUDENT", "skills": [],
-      "availability": { "MON": ["07:00-13:00"], "WED": ["07:00-22:00"], "FRI": ["07:00-17:00"], "SUN": ["13:00-22:00"] } },
-    { "id": "ines", "name": "Ines K.", "role": "STUDENT", "skills": [],
-      "availability": { "TUE": ["07:00-22:00"], "THU": ["13:00-22:00"], "SAT": ["07:00-13:00"], "SUN": ["07:00-17:00"] } },
-    { "id": "jonas", "name": "Jonas W.", "role": "STUDENT", "skills": [],
-      "availability": { "MON": ["13:00-17:00"], "WED": ["13:00-17:00"], "THU": ["13:00-17:00"], "FRI": ["13:00-22:00"], "SAT": ["13:00-22:00"] } },
-
-    { "id": "ruben", "name": "Ruben H.", "role": "STUDENT", "skills": ["OPEN"], "active": false,
-      "availability": { "MON": ["07:00-22:00"], "TUE": ["07:00-22:00"] } },
-    { "id": "sofie", "name": "Sofie T.", "role": "STUDENT", "skills": [], "submitted": false }
-  ],
-  "locked": []
+    {
+      "id": "lena",
+      "name": "Lena Maes",
+      "skills": [
+        "OPEN",
+        "CLOSE",
+        "CASH_COUNT"
+      ],
+      "coreStaff": true,
+      "minHoursPerWeek": 12,
+      "availability": {
+        "MON": [
+          "-14:00"
+        ],
+        "TUE": [
+          "-14:00"
+        ],
+        "THU": [
+          "-14:00"
+        ],
+        "SAT": [
+          "all"
+        ]
+      }
+    },
+    {
+      "id": "omar",
+      "name": "Omar Haddad",
+      "skills": [
+        "OPEN",
+        "CLOSE",
+        "CASH_COUNT",
+        "BAKERY"
+      ],
+      "coreStaff": true,
+      "minHoursPerWeek": 12,
+      "availability": {
+        "TUE": [
+          "14:00-"
+        ],
+        "WED": [
+          "all"
+        ],
+        "FRI": [
+          "-14:00"
+        ],
+        "SUN": [
+          "all"
+        ]
+      }
+    },
+    {
+      "id": "sofia",
+      "name": "Sofia Petrova",
+      "skills": [
+        "OPEN",
+        "CASH_COUNT"
+      ],
+      "coreStaff": true,
+      "minHoursPerWeek": 12,
+      "availability": {
+        "MON": [
+          "-12:00"
+        ],
+        "WED": [
+          "-12:00"
+        ],
+        "FRI": [
+          "all*"
+        ],
+        "SUN": [
+          "-14:00"
+        ]
+      }
+    },
+    {
+      "id": "bram",
+      "name": "Bram Peeters",
+      "skills": [
+        "OPEN"
+      ],
+      "availability": {
+        "TUE": [
+          "-11:00"
+        ],
+        "THU": [
+          "-11:00*"
+        ],
+        "SAT": [
+          "-13:00*"
+        ]
+      }
+    },
+    {
+      "id": "nina",
+      "name": "Nina Kowalski",
+      "skills": [
+        "CLOSE",
+        "CASH_COUNT"
+      ],
+      "availability": {
+        "MON": [
+          "15:00-"
+        ],
+        "WED": [
+          "15:00-"
+        ],
+        "THU": [
+          "16:00-"
+        ],
+        "SAT": [
+          "14:00-"
+        ]
+      }
+    },
+    {
+      "id": "jules",
+      "name": "Jules Martin",
+      "skills": [
+        "BAKERY",
+        "CLOSE"
+      ],
+      "availability": {
+        "MON": [
+          "14:00-*"
+        ],
+        "FRI": [
+          "15:00-"
+        ],
+        "SUN": [
+          "12:00-*"
+        ]
+      }
+    },
+    {
+      "id": "amira",
+      "name": "Amira Benali",
+      "skills": [],
+      "availability": {
+        "MON": [
+          "10:00-16:00"
+        ],
+        "TUE": [
+          "10:00-16:00"
+        ],
+        "THU": [
+          "09:00-16:00"
+        ]
+      }
+    },
+    {
+      "id": "tom",
+      "name": "Tom Janssens",
+      "skills": [],
+      "availability": {
+        "TUE": [
+          "16:00-"
+        ],
+        "WED": [
+          "16:00-"
+        ],
+        "FRI": [
+          "16:00-"
+        ],
+        "SAT": [
+          "15:00-"
+        ]
+      }
+    },
+    {
+      "id": "yara",
+      "name": "Yara De Smet",
+      "skills": [],
+      "availability": {
+        "WED": [
+          "10:00-15:00*"
+        ],
+        "FRI": [
+          "11:00-17:00"
+        ],
+        "SAT": [
+          "08:00-15:00*"
+        ],
+        "SUN": [
+          "10:00-16:00"
+        ]
+      }
+    },
+    {
+      "id": "lucas",
+      "name": "Lucas Novak",
+      "skills": [],
+      "availability": {
+        "MON": [
+          "11:00-16:00*"
+        ],
+        "WED": [
+          "13:00-17:00*"
+        ],
+        "THU": [
+          "13:00-"
+        ]
+      }
+    },
+    {
+      "id": "emma",
+      "name": "Emma Claes",
+      "skills": [],
+      "availability": {
+        "TUE": [
+          "08:00-14:00"
+        ],
+        "THU": [
+          "07:00-15:00"
+        ],
+        "SAT": [
+          "13:00-"
+        ],
+        "SUN": [
+          "13:00-"
+        ]
+      }
+    },
+    {
+      "id": "ilias",
+      "name": "Ilias Aziz",
+      "skills": [
+        "CLOSE"
+      ],
+      "availability": {
+        "MON": [
+          "16:00-"
+        ],
+        "TUE": [
+          "16:30-*"
+        ],
+        "FRI": [
+          "14:00-"
+        ],
+        "SUN": [
+          "14:00-"
+        ]
+      }
+    },
+    {
+      "id": "ruben",
+      "name": "Ruben Hermans",
+      "skills": [
+        "OPEN"
+      ],
+      "active": false,
+      "availability": {
+        "MON": [
+          "all"
+        ]
+      }
+    },
+    {
+      "id": "sofie",
+      "name": "Sofie Thys",
+      "skills": [],
+      "submitted": false
+    }
+  ]
 }

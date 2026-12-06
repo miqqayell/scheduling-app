@@ -283,7 +283,7 @@ public class AvailabilityService {
     @Transactional(readOnly = true)
     public boolean weekOpenForStudents(LocalDate monday) {
         Optional<ScheduleWeek> week = scheduleWeeks.findByWeekStart(monday);
-        if (week.isPresent() && week.get().getStatus() != WeekStatus.COLLECTING_AVAILABILITY) {
+        if (week.isPresent() && week.get().getStatus() == WeekStatus.PUBLISHED) {
             return false;
         }
         return Instant.now(clock).isBefore(calendar.deadlineFor(monday));

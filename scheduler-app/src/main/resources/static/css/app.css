@@ -776,3 +776,123 @@ body {
         font-size: .8rem;
     }
 }
+
+.generating {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+}
+
+.state-missing {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.draft-grid-wrap {
+    overflow-x: auto;
+}
+
+.draft-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(150px, 1fr));
+    gap: .6rem;
+    min-width: 1050px;
+}
+
+.draft-day {
+    background: #eef2f7;
+    border-radius: .9rem;
+    padding: .5rem;
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+}
+
+.draft-day-head {
+    background: #fff;
+    border-radius: .6rem;
+    padding: .4rem .55rem;
+}
+
+.coverage-strip {
+    display: flex;
+    gap: 1px;
+    margin-top: .35rem;
+    height: .45rem;
+}
+
+.coverage-strip .cov {
+    flex: 1;
+    border-radius: 1px;
+}
+
+.cov-ok {
+    background: #22c55e;
+}
+
+.cov-extra {
+    background: #3b82f6;
+}
+
+.cov-missing {
+    background: #ef4444;
+}
+
+.shift-card {
+    background: #fff;
+    border: 1px solid #dbe4f0;
+    border-top: 3px solid var(--app-accent);
+    border-radius: .6rem;
+    padding: .45rem .55rem;
+    font-size: .85rem;
+}
+
+.shift-card.locked {
+    border-top-color: #a855f7;
+}
+
+.shift-time {
+    font-weight: 700;
+}
+
+.shift-name {
+    margin: .1rem 0 .2rem;
+}
+
+.gap-card {
+    background: #fee2e2;
+    color: #991b1b;
+    border-radius: .6rem;
+    padding: .4rem .55rem;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.how-decided summary {
+    cursor: pointer;
+}
+
+.rule-list {
+    list-style: none;
+    padding: 0;
+    font-size: .9rem;
+}
+
+.rule-list .ok {
+    color: #16a34a;
+    font-weight: 700;
+}
+
+.hours-meter {
+    width: 100%;
+    min-width: 6rem;
+    height: .6rem;
+}
+
+.hours-table td {
+    white-space: nowrap;
+}
+
+.admin-main-wide {
+    max-width: none;
+}
