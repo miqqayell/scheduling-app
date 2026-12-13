@@ -14,9 +14,12 @@ import be.store.scheduler.rules.StoreSettings;
 import be.store.scheduler.rules.StoreSettingsRepository;
 import be.store.scheduler.schedule.DayHours;
 import be.store.scheduler.schedule.ScheduleWeek;
+import be.store.scheduler.schedule.ShiftAssignment;
 import be.store.scheduler.schedule.ShiftAssignmentRepository;
+import be.store.scheduler.schedule.ShiftRemovalRepository;
 import be.store.scheduler.schedule.StoreCalendar;
 import be.store.scheduler.scheduling.model.AvailabilitySlot;
+import be.store.scheduler.scheduling.model.DayOff;
 import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.SchedulingInput;
@@ -45,11 +48,14 @@ public class SchedulingInputFactory {
     private final AvailabilityWeekRepository weekStates;
     private final ShiftAssignmentRepository assignments;
     private final SkillRepository skills;
+    private final ShiftRemovalRepository removals;
 
     public SchedulingInputFactory(StoreCalendar calendar, CoverageRuleRepository coverageRules,
                                   StoreSettingsRepository settings, EmployeeRepository employees,
                                   AvailabilitySlotRepository slots, AvailabilityWeekRepository weekStates,
-                                  ShiftAssignmentRepository assignments, SkillRepository skills) {
+                                  ShiftAssignmentRepository assignments, SkillRepository skills,
+                                  ShiftRemovalRepository removals) {
+        this.removals = removals;
         this.calendar = calendar;
         this.coverageRules = coverageRules;
         this.settings = settings;
@@ -98,18 +104,21 @@ public class SchedulingInputFactory {
         List<Shift> locked = assignments.findByWeekIdAndLockedTrue(week.getId()).stream()
                 .map(a -> new Shift(String.valueOf(a.getEmployeeId()), a.getDate(), a.getStartTime(), a.getEndTime()))
                 .toList();
-        Set<String> lockedPeople = locked.stream().map(Shift::employeeId).collect(Collectors.toSet());
+        Set<Long> planned = assignments.findByWeekIdOrderByDateAscStartTimeAsc(week.getId()).stream()
+                .map(ShiftAssignment::getEmployeeId).collect(Collectors.toSet());
+        List<DayOff> daysOff = removals.findByWeekId(week.getId()).stream()
+                .map(r -> new DayOff(String.valueOf(r.getEmployeeId()), r.getDate())).toList();
 
         List<EmployeeData> people = new ArrayList<>();
         for (Employee e : employees.findAllForOverview()) {
             List<AvailabilitySlot> own = availability.getOrDefault(e.getId(), List.of());
-            boolean relevant = e.getRole() != Role.ADMIN || !own.isEmpty() || lockedPeople.contains(String.valueOf(e.getId()));
-            if (!e.isActive() || !relevant) {
+            boolean relevant = planned.contains(e.getId()) || e.isActive() && (e.getRole() != Role.ADMIN || !own.isEmpty());
+            if (!relevant) {
                 continue;
             }
             people.add(new EmployeeData(String.valueOf(e.getId()), e.fullName(),
                     e.getSkills().stream().map(Skill::getCode).collect(Collectors.toSet()),
-                    e.getMinMinutesPerWeek(), e.getMaxMinutesPerWeek(), e.isCoreStaff(), true,
+                    e.getMinMinutesPerWeek(), e.getMaxMinutesPerWeek(), e.isCoreStaff(), e.isActive(),
                     submitted.contains(e.getId()), 0, own));
         }
 
@@ -121,6 +130,8 @@ public class SchedulingInputFactory {
                 s.getSolverTimeLimitSeconds(), 0,
                 new Settings.Weights(100, 2, s.getWeightMinHoursShortfall(), s.getWeightFairnessDeviation(),
                         s.getWeightPreferredSlot()));
-        return new SchedulingInput(days, people, locked, skillNames, solverSettings);
+        Set<String> known = people.stream().map(EmployeeData::id).collect(Collectors.toSet());
+        return new SchedulingInput(days, people, locked, daysOff.stream().filter(d -> known.contains(d.employeeId())).toList(),
+                skillNames, solverSettings);
     }
 }

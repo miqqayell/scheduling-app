@@ -13,6 +13,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Immutable
@@ -53,11 +54,16 @@ public class AuditLogEntry {
     @Column(name = "after_state", updatable = false)
     private String afterState;
 
+    @Column(name = "week_start", updatable = false)
+    private LocalDate weekStart;
+
     protected AuditLogEntry() {
     }
 
     AuditLogEntry(Instant occurredAt, Long actorId, String actorName, AuditAction action, String targetType,
-                  String targetId, String targetLabel, String beforeState, String afterState) {
+                  String targetId, String targetLabel, String beforeState, String afterState,
+                  LocalDate weekStart) {
+        this.weekStart = weekStart;
         this.occurredAt = occurredAt;
         this.actorId = actorId;
         this.actorName = actorName;

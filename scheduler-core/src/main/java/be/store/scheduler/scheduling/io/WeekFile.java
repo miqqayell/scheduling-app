@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"description", "weekStart", "settings", "openingSkill", "closingSkill", "skills", "days", "employees", "locked"})
+@JsonPropertyOrder({"description", "weekStart", "settings", "openingSkill", "closingSkill", "skills", "days", "employees", "locked", "daysOff"})
 public record WeekFile(
         String description,
         LocalDate weekStart,
@@ -18,7 +18,8 @@ public record WeekFile(
         Map<String, String> skills,
         Map<String, DayJson> days,
         List<EmployeeJson> employees,
-        List<LockJson> locked) {
+        List<LockJson> locked,
+        List<DayOffJson> daysOff) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SettingsJson(Integer slotMinutes, Double minShiftHours, Double maxShiftHours, Double maxHoursPerWeek,
@@ -39,5 +40,8 @@ public record WeekFile(
     }
 
     public record LockJson(String employee, String day, String from, String to) {
+    }
+
+    public record DayOffJson(String employee, String day) {
     }
 }

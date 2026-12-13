@@ -90,6 +90,6 @@ public class ScheduleWeekService {
     }
 
     private static Target target(ScheduleWeek week) {
-        return new Target("WEEK", String.valueOf(week.getId()), "Week " + week.isoWeek() + " (" + week.getWeekStart() + ")");
+        return new Target("WEEK", String.valueOf(week.getId()), "Week " + week.isoWeek(), week.getWeekStart());
     }
 }

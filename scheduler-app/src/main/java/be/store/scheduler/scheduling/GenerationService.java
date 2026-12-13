@@ -71,7 +71,7 @@ public class GenerationService {
 
     @Transactional
     public SolverRun start(Long weekId, Long actorId) {
-        ScheduleWeek week = weeks.findById(weekId).orElseThrow(() -> new NotFoundException("Week " + weekId + " not found"));
+        ScheduleWeek week = weeks.findForUpdate(weekId).orElseThrow(() -> new NotFoundException("Week " + weekId + " not found"));
         if (week.getStatus() == WeekStatus.PUBLISHED) {
             throw new BusinessRuleException("generate.error.published");
         }
@@ -126,7 +126,7 @@ public class GenerationService {
 
     private void save(Long runId, SchedulingInput input, ScheduleResult result) {
         SolverRun run = runs.findById(runId).orElseThrow();
-        ScheduleWeek week = weeks.findById(run.getWeekId()).orElseThrow();
+        ScheduleWeek week = weeks.findForUpdate(run.getWeekId()).orElseThrow();
         String inputJson = new WeekFiles().write(input, "Week " + week.isoWeek() + " (" + week.getWeekStart() + ")");
         run.finish(result.status().name(), Instant.now(clock), result.durationMs(), result.objectiveValue(), inputJson,
                 toJson(result.diagnostics().stream().map(GenerationService::diagnostic).toList()),
@@ -150,7 +150,7 @@ public class GenerationService {
         after.put("gaps", result.gaps().size());
         after.put("seconds", Math.round(result.durationMs() / 100.0) / 10.0);
         audit.record(AuditAction.SCHEDULE_GENERATED,
-                new Target("WEEK", String.valueOf(week.getId()), "Week " + week.isoWeek()), null, after);
+                new Target("WEEK", String.valueOf(week.getId()), "Week " + week.isoWeek(), week.getWeekStart()), null, after);
     }
 
     private static Map<String, Object> diagnostic(Diagnostic d) {

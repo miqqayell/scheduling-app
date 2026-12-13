@@ -52,6 +52,9 @@ public class ShiftAssignment {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "changed_after_publish", nullable = false)
+    private boolean changedAfterPublish;
+
     protected ShiftAssignment() {
     }
 
@@ -66,6 +69,25 @@ public class ShiftAssignment {
         this.locked = locked;
         this.solverRunId = solverRunId;
         this.createdAt = createdAt;
+    }
+
+    void changeTimes(LocalTime start, LocalTime end) {
+        startTime = start;
+        endTime = end;
+        source = Source.MANUAL;
+        locked = true;
+    }
+
+    void setLocked(boolean locked) {
+        this.locked = locked;
+    }
+
+    void markChangedAfterPublish() {
+        changedAfterPublish = true;
+    }
+
+    public boolean isChangedAfterPublish() {
+        return changedAfterPublish;
     }
 
     public int minutes() {

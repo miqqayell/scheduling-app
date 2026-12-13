@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(#{nav.log})}"></head>
+<body hx-boost="true">
+<div class="admin-shell">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <h1 class="h3 mb-1" th:text="#{nav.log}">Change log</h1>
+        <p class="text-body-secondary" th:text="#{log.subtitle}"></p>
+
+        <form method="get" th:action="@{/admin/log}" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+            <div>
+                <label class="form-label small mb-1" for="week" th:text="#{log.week}">Week</label>
+                <select class="form-select form-select-sm" id="week" name="week">
+                    <option value="" th:text="#{log.all}">All</option>
+                    <option th:each="w : ${weeks}" th:value="${w.monday()}" th:selected="${w.monday() == selectedWeek}"
+                            th:text="|#{availability.week(${w.isoWeek()})} · ${#temporals.format(w.monday(), 'd MMM yyyy')}|">Week 51</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label small mb-1" for="type" th:text="#{log.type}">Kind</label>
+                <select class="form-select form-select-sm" id="type" name="type">
+                    <option value="" th:text="#{log.all}">All</option>
+                    <option th:each="t : ${types}" th:value="${t}" th:selected="${t == selectedType}" th:text="#{'log.type.' + ${t}}">Schedule</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary" th:text="#{log.filter}">Show</button>
+        </form>
+
+        <div class="empty-state" th:if="${rows.isEmpty()}" th:text="#{log.empty}"></div>
+        <div class="panel p-0 overflow-hidden" th:unless="${rows.isEmpty()}">
+            <div class="table-responsive">
+                <table class="table mb-0 log-table">
+                    <thead class="table-light">
+                    <tr><th th:text="#{log.when}">When</th><th th:text="#{log.who}">Who</th><th th:text="#{log.what}">What changed</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${rows}">
+                        <td class="text-nowrap" th:text="${#temporals.format(r.when(), 'EEE d MMM, HH:mm')}">Mon 14 Dec, 10:00</td>
+                        <td class="text-nowrap" th:text="${r.who()}">Store M.</td>
+                        <td>
+                            <div th:text="${r.what()}">Added Lena M.</div>
+                            <div class="small text-body-secondary" th:each="d : ${r.details()}" th:text="${d}"></div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <nav class="d-flex justify-content-between mt-3" th:if="${rows.totalPages > 1}">
+            <a th:if="${rows.hasPrevious()}" class="btn btn-sm btn-outline-secondary" th:href="@{/admin/log(week=${selectedWeek},type=${selectedType},page=${rows.number - 1})}" th:text="#{log.newer}">Newer</a>
+            <span class="small text-body-secondary" th:text="#{log.page(${rows.number + 1}, ${rows.totalPages})}">Page 1 of 3</span>
+            <a th:if="${rows.hasNext()}" class="btn btn-sm btn-outline-secondary" th:href="@{/admin/log(week=${selectedWeek},type=${selectedType},page=${rows.number + 1})}" th:text="#{log.older}">Older</a>
+        </nav>
+    </main>
+</div>
+</body>
+</html>

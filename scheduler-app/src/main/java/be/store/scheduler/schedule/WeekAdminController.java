@@ -46,11 +46,13 @@ public class WeekAdminController {
     private final Clock clock;
     private final GenerationService generation;
     private final ScheduleViewService scheduleViews;
+    private final ScheduleEditService edits;
 
     public WeekAdminController(ScheduleWeekService weekService, ScheduleWeekRepository weeks,
                                AvailabilityService availabilityService, StoreCalendar calendar,
                                SettingsService settingsService, Clock clock, GenerationService generation,
-                               ScheduleViewService scheduleViews) {
+                               ScheduleViewService scheduleViews, ScheduleEditService edits) {
+        this.edits = edits;
         this.generation = generation;
         this.scheduleViews = scheduleViews;
         this.weekService = weekService;
@@ -103,6 +105,7 @@ public class WeekAdminController {
         ScheduleWeek week = weekService.get(id);
         model.addAttribute("week", week);
         model.addAttribute("draft", scheduleViews.draft(id));
+        model.addAttribute("publishedAt", week.getPublishedAt() == null ? null : week.getPublishedAt().atZone(Weeks.ZONE));
         model.addAttribute("matrix", availabilityService.matrix(week.getWeekStart()));
         model.addAttribute("deadline", week.getAvailabilityDeadline().atZone(Weeks.ZONE));
         model.addAttribute("deadlinePassed", week.isDeadlinePassed(Instant.now(clock)));
@@ -113,6 +116,16 @@ public class WeekAdminController {
     public String generate(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user, RedirectAttributes redirect) {
         try {
             generation.start(id, user.id());
+        } catch (BusinessRuleException e) {
+            Flash.error(redirect, e.messageKey());
+        }
+        return "redirect:/admin/weeks/" + id;
+    }
+
+    @PostMapping("/{id}/publish")
+    public String publish(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            Flash.success(redirect, "publish.flash", edits.publish(id));
         } catch (BusinessRuleException e) {
             Flash.error(redirect, e.messageKey());
         }

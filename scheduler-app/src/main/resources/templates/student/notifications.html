@@ -4,8 +4,30 @@
 <body>
 <main class="student-page">
     <header th:replace="~{fragments/layout :: studentHeader(#{student.alerts.title})}"></header>
-    <div class="empty-state" th:text="#{student.alerts.empty}"></div>
-    <p class="text-center text-body-secondary small mt-3" th:text="#{student.alerts.emailNote}"></p>
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div class="alerts-list">
+        <div th:if="${requests.isEmpty()}" class="empty-state" th:text="#{student.alerts.empty}"></div>
+        <article class="panel mb-2" th:each="r : ${requests}">
+            <div class="d-flex justify-content-between gap-2">
+                <strong th:text="${r.canAnswer()} ? #{request.title} : #{request.title.closed}">Can you work?</strong>
+                <span th:unless="${r.canAnswer()}" class="status-badge" th:classappend="|chip-request-${r.status()}|"
+                      th:text="#{'request.mine.' + ${r.status()}}">you said yes</span>
+            </div>
+            <div class="my-2" th:text="|${#temporals.format(r.date(), 'EEEE d MMMM')}, ${#temporals.format(r.start(), 'HH:mm')}–${#temporals.format(r.end(), 'HH:mm')}|">Thursday 17 December, 17:00–21:00</div>
+            <th:block th:if="${r.canAnswer()}">
+                <div class="d-flex gap-2">
+                    <form method="post" th:action="@{/requests/{id}/accept(id=${r.id()})}">
+                        <button type="submit" class="btn btn-primary" th:text="#{request.accept}">Yes, I can</button>
+                    </form>
+                    <form method="post" th:action="@{/requests/{id}/decline(id=${r.id()})}">
+                        <button type="submit" class="btn btn-outline-secondary" th:text="#{request.decline}">No, sorry</button>
+                    </form>
+                </div>
+                <p class="small text-body-secondary mt-2 mb-0" th:text="#{request.hint}"></p>
+            </th:block>
+        </article>
+    </div>
+    <p class="small text-body-secondary mt-3" th:text="#{student.alerts.byEmail}"></p>
 </main>
 <nav th:replace="~{fragments/layout :: studentTabs}"></nav>
 </body>

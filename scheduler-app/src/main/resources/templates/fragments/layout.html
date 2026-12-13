@@ -52,7 +52,7 @@
         <nav class="student-topnav">
             <a th:href="@{/availability}" th:classappend="${currentPath == '/availability'} ? active" th:text="#{nav.availability}">Availability</a>
             <a th:href="@{/my-shifts}" th:classappend="${currentPath == '/my-shifts'} ? active" th:text="#{nav.myShifts}">My shifts</a>
-            <a th:href="@{/notifications}" th:classappend="${currentPath == '/notifications'} ? active" th:text="#{nav.alerts}">Alerts</a>
+            <a th:href="@{/notifications}" th:classappend="${currentPath == '/notifications'} ? active" ><span th:text="#{nav.alerts}">Alerts</span><span th:if="${openRequests > 0}" class="nav-count" th:text="${openRequests}">1</span></a>
         </nav>
         <span class="student-topbar-user small text-body-secondary" th:text="${currentUser.shortName()}">Name</span>
     </div>
@@ -78,7 +78,7 @@
     </a>
     <a th:href="@{/notifications}" th:classappend="${currentPath == '/notifications'} ? active">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7v4.6l1.7 2.9A1 1 0 0 1 19.8 18H4.2a1 1 0 0 1-.9-1.5L5 13.6V9a7 7 0 0 1 7-7Zm0 2a5 5 0 0 0-5 5v5.1L5.9 16h12.2L17 14.1V9a5 5 0 0 0-5-5Zm-2 15h4a2 2 0 0 1-4 0Z"/></svg>
-        <span th:text="#{nav.alerts}">Alerts</span>
+        <span><span th:text="#{nav.alerts}">Alerts</span><span th:if="${openRequests > 0}" class="nav-count" th:text="${openRequests}">1</span></span>
     </a>
 </nav>
 

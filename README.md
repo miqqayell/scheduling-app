@@ -3,7 +3,7 @@
 Weekly staff scheduler for a convenience store. Students enter availability; a **constraint solver
 (Google OR-Tools CP-SAT)** builds a schedule that is guaranteed to respect the store's hard rules.
 
-> Status: **Phase 4 – schedule generator.** The manager presses *Generate schedule* on a week and gets a draft that covers the store from opening to closing. Editing and publishing come next.
+> Status: **Phase 5 – edit and publish.** The manager adjusts the generated draft per day, asks people to work and publishes the week; staff see it under *My shifts*. Overtime comes next.
 
 ## Modules
 
@@ -91,7 +91,8 @@ Any week from the app can be downloaded on its week page (*Download the generato
       // "15:00-" = from 15:00 until closing, "-14:00" = from opening, "all" = whole day, "*" = preferred
       // "active": false / "submitted": false exclude someone
   ],
-  "locked": [ { "employee": "nina", "day": "TUE", "from": "05:30", "to": "11:00" } ]   // fixed by hand
+  "locked": [ { "employee": "nina", "day": "TUE", "from": "05:30", "to": "11:00" } ],  // fixed by hand
+  "daysOff": [ { "employee": "nina", "day": "WED" } ]                                  // removed by hand
 }
 ```
 
@@ -113,7 +114,8 @@ person's availability, and only inside an availability window that is at least t
 4. Weekly cap – `Σ minutes ≤ (personal max or 20 h) − approved overtime`.
 5. Minimum rest – any block late on day *d* and early on day *d+1* closer than the minimum rest: at most one.
 6. Max days in a row – in every window of *max+1* days, at most *max* working days.
-7. Shifts fixed by the manager are kept exactly.
+7. Shifts fixed by the manager are kept exactly, even if they break rule 1–6 (the manager confirmed that). Someone the
+   manager removed from a day is not planned on that day again.
 
 **Coverage** (what the store needs): every block needs at least the number of people from *Store hours & coverage*
 (base number plus busy times); the first block needs someone with the opening skill, the last someone with the

@@ -4,6 +4,7 @@ import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.SchedulingInput;
 import be.store.scheduler.scheduling.model.Settings;
+import be.store.scheduler.scheduling.model.Shift;
 import be.store.scheduler.scheduling.time.DayGrid;
 import be.store.scheduler.scheduling.time.Ranges;
 
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 final class FairShare {
 
@@ -32,13 +34,18 @@ final class FairShare {
     }
 
     static int potentialMinutes(SchedulingInput input, EmployeeData e) {
-        if (!e.isSchedulable()) {
-            return 0;
-        }
         Settings s = input.settings();
         int dayCap = Math.min(s.maxShiftMinutes(), s.maxMinutesPerDay());
         int total = 0;
         for (DayPlan day : input.days()) {
+            Optional<Shift> fixed = input.lockedFor(e.id(), day.date());
+            if (fixed.isPresent()) {
+                total += fixed.get().minutes();
+                continue;
+            }
+            if (!e.isSchedulable() || input.isOff(e.id(), day.date())) {
+                continue;
+            }
             int longest = Ranges.usable(e, day, s.minShiftMinutes()).stream().mapToInt(Ranges.Range::minutes).max().orElse(0);
             total += Math.min(longest, dayCap);
         }

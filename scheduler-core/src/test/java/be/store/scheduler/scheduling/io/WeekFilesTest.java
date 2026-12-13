@@ -1,15 +1,19 @@
 package be.store.scheduler.scheduling.io;
 
 import be.store.scheduler.scheduling.model.AvailabilitySlot;
+import be.store.scheduler.scheduling.model.DayOff;
 import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.SchedulingInput;
+import be.store.scheduler.scheduling.model.Shift;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,12 +47,18 @@ class WeekFilesTest {
     @Test
     void writingAndReadingGivesTheSameInput() throws Exception {
         SchedulingInput original = files.load(Path.of("sample-data/week-51.json"));
+        LocalDate tuesday = original.days().get(1).date();
+        original = original
+                .withLocked(List.of(new Shift("nina", tuesday, LocalTime.of(15, 0), LocalTime.of(21, 0))))
+                .withDaysOff(List.of(new DayOff("lena", tuesday)));
         String json = files.write(original, "round trip");
         SchedulingInput again = files.load(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)));
 
         assertThat(again.days()).isEqualTo(original.days());
         assertThat(again.employees()).isEqualTo(original.employees());
         assertThat(again.settings()).isEqualTo(original.settings());
+        assertThat(again.locked()).isEqualTo(original.locked());
+        assertThat(again.daysOff()).isEqualTo(original.daysOff());
     }
 
     @Test

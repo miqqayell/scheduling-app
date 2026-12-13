@@ -896,3 +896,168 @@ body {
 .admin-main-wide {
     max-width: none;
 }
+
+.edit-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem 1.25rem;
+    padding: .85rem 1.1rem;
+    border-left: 4px solid transparent;
+}
+
+.edit-row + .edit-row {
+    margin-top: .5rem;
+}
+
+.edit-who {
+    flex: 1 1 260px;
+}
+
+.edit-times {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0;
+}
+
+.edit-times .form-select {
+    width: 6.2rem;
+}
+
+.option-AVAILABLE {
+    border-left-color: #22c55e;
+}
+
+.option-PARTLY {
+    border-left-color: #f59e0b;
+}
+
+.option-NOT_AVAILABLE,
+.option-AT_MAX {
+    border-left-color: #ef4444;
+}
+
+.option-AVAILABLE .option-text {
+    color: #166534;
+}
+
+.option-PARTLY .option-text {
+    color: #92400e;
+}
+
+.option-NOT_AVAILABLE .option-text,
+.option-AT_MAX .option-text {
+    color: #991b1b;
+}
+
+.chip-locked {
+    background: #f3e8ff;
+    color: #6b21a8;
+}
+
+.chip-changed,
+.chip-request-PENDING {
+    background: #ffedd5;
+    color: #9a3412;
+}
+
+.chip-fills,
+.chip-request-ACCEPTED {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.chip-request-DECLINED {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.coverage-strip-large {
+    height: 1rem;
+}
+
+a.gap-card {
+    display: block;
+    text-decoration: none;
+}
+
+.nav-count {
+    display: inline-block;
+    margin-left: .3rem;
+    min-width: 1.1rem;
+    padding: 0 .3rem;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: .7rem;
+    line-height: 1.1rem;
+    text-align: center;
+}
+
+.my-shift {
+    display: grid;
+    grid-template-columns: 3.2rem 1fr;
+    gap: .9rem;
+    align-items: center;
+    background: #fff;
+    border-radius: 1rem;
+    padding: .9rem 1rem;
+    margin-bottom: .6rem;
+    border-left: 4px solid var(--app-accent);
+}
+
+.my-shift.past {
+    opacity: .55;
+}
+
+.my-shift-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+}
+
+.my-shift-date strong {
+    font-size: 1.4rem;
+}
+
+.team-schedule summary {
+    cursor: pointer;
+}
+
+.team-day {
+    border-top: 1px solid #f1f5f9;
+    padding: .5rem 0;
+    margin-top: .5rem;
+}
+
+.team-shift {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    font-size: .88rem;
+    padding: .1rem .35rem;
+    border-radius: .35rem;
+}
+
+.team-shift.mine {
+    background: var(--app-accent-soft);
+    font-weight: 600;
+}
+
+@media (min-width: 992px) {
+    .shifts-layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    .alerts-list {
+        max-width: 640px;
+    }
+}
+
+.log-table td {
+    font-size: .9rem;
+}

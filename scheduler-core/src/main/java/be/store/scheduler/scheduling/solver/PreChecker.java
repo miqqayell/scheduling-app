@@ -4,6 +4,7 @@ import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.Diagnostic;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.SchedulingInput;
+import be.store.scheduler.scheduling.model.Shift;
 import be.store.scheduler.scheduling.time.DayGrid;
 import be.store.scheduler.scheduling.time.Labels;
 import be.store.scheduler.scheduling.time.Ranges;
@@ -11,6 +12,7 @@ import be.store.scheduler.scheduling.time.Ranges;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public final class PreChecker {
 
@@ -66,8 +68,9 @@ public final class PreChecker {
             if (!e.hasSkill(skill)) {
                 continue;
             }
-            boolean locked = input.lockedFor(e.id(), day.date()).filter(s -> s.covers(from, to)).isPresent();
-            boolean usable = e.isSchedulable() && Ranges.usable(e, day, input.settings().minShiftMinutes()).stream()
+            Optional<Shift> fixed = input.lockedFor(e.id(), day.date());
+            boolean locked = fixed.filter(s -> s.covers(from, to)).isPresent();
+            boolean usable = fixed.isEmpty() && e.isSchedulable() && !input.isOff(e.id(), day.date()) && Ranges.usable(e, day, input.settings().minShiftMinutes()).stream()
                     .anyMatch(r -> r.contains(from, to));
             if (e.active() && (locked || usable)) {
                 count++;

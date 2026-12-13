@@ -1,6 +1,7 @@
 package be.store.scheduler.scheduling.io;
 
 import be.store.scheduler.scheduling.model.AvailabilitySlot;
+import be.store.scheduler.scheduling.model.DayOff;
 import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.SchedulingInput;
@@ -119,7 +120,14 @@ public final class WeekFiles {
             }
             locked.add(new Shift(l.employee(), date(file.weekStart(), l.day()), LocalTime.parse(l.from()), LocalTime.parse(l.to())));
         }
-        return new SchedulingInput(days, employees, locked, file.skills(), settings);
+        List<DayOff> daysOff = new ArrayList<>();
+        for (WeekFile.DayOffJson d : file.daysOff() == null ? List.<WeekFile.DayOffJson>of() : file.daysOff()) {
+            if (!ids.contains(d.employee())) {
+                throw new IllegalArgumentException("Day off for unknown employee " + d.employee());
+            }
+            daysOff.add(new DayOff(d.employee(), date(file.weekStart(), d.day())));
+        }
+        return new SchedulingInput(days, employees, locked, daysOff, file.skills(), settings);
     }
 
     public WeekFile toFile(SchedulingInput input, String description) {
@@ -163,12 +171,14 @@ public final class WeekFiles {
         }
         List<WeekFile.LockJson> locked = input.locked().stream()
                 .map(l -> new WeekFile.LockJson(l.employeeId(), key(l.date()), fmt(l.start()), fmt(l.end()))).toList();
+        List<WeekFile.DayOffJson> daysOff = input.daysOff().stream()
+                .map(d -> new WeekFile.DayOffJson(d.employeeId(), key(d.date()))).toList();
         WeekFile.SettingsJson settings = new WeekFile.SettingsJson(s.slotMinutes(), hours(s.minShiftMinutes()),
                 hours(s.maxShiftMinutes()), hours(s.defaultMaxMinutesPerWeek()), hours(s.maxMinutesPerDay()),
                 hours(s.minRestMinutes()), s.maxConsecutiveDays(), s.solverTimeLimitSeconds());
         return new WeekFile(description, monday, settings, opening, closing,
                 input.skillNames().isEmpty() ? null : new java.util.TreeMap<>(input.skillNames()), days, employees,
-                locked.isEmpty() ? null : locked);
+                locked.isEmpty() ? null : locked, daysOff.isEmpty() ? null : daysOff);
     }
 
     private static Settings toSettings(WeekFile.SettingsJson json) {

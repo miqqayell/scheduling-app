@@ -47,8 +47,8 @@ public class ScheduleViewService {
         this.json = json;
     }
 
-    public record Card(String name, LocalTime start, LocalTime end, List<Skill> skills, boolean preferred, boolean locked,
-                       int minutes) {
+    public record Card(Long id, Long employeeId, String name, LocalTime start, LocalTime end, List<Skill> skills, boolean preferred, boolean locked,
+                       boolean changed, int minutes) {
     }
 
     public record Cell(LocalTime start, LocalTime end, int needed, int planned) {
@@ -112,7 +112,7 @@ public class ScheduleViewService {
                 String name = e == null ? "#" + a.getEmployeeId() : e.name();
                 List<Skill> own = e == null ? List.of() : skillsOf(e, skillByCode);
                 boolean preferred = e != null && Ranges.preferred(e, a.getDate(), a.getStartTime(), a.getEndTime());
-                cards.add(new Card(name, a.getStartTime(), a.getEndTime(), own, preferred, a.isLocked(), a.minutes()));
+                cards.add(new Card(a.getId(), a.getEmployeeId(), name, a.getStartTime(), a.getEndTime(), own, preferred, a.isLocked(), a.isChangedAfterPublish(), a.minutes()));
             }
             cards.sort(Comparator.comparing(Card::start).thenComparing(Card::end));
             List<Cell> cells = new ArrayList<>();
@@ -141,7 +141,7 @@ public class ScheduleViewService {
         rows.sort(Comparator.comparing(PersonRow::planned).reversed().thenComparing(PersonRow::name));
 
         List<Note> notes = run.map(SolverRun::getDiagnostics).map(this::notes).orElse(List.of());
-        List<String> violations = validator.validate(input, shifts).stream().map(Violation::message).toList();
+        List<String> violations = validator.validate(input.withLocked(List.of()), shifts).stream().map(Violation::message).toList();
         int needed = input.days().stream().mapToInt(d -> new DayGrid(d, s.slotMinutes()).neededMinutes()).sum();
         String opening = input.days().isEmpty() ? null : input.days().getFirst().openingSkill();
         String closing = input.days().isEmpty() ? null : input.days().getFirst().closingSkill();

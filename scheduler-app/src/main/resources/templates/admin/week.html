@@ -15,14 +15,23 @@
                     <span th:text="${deadlinePassed} ? #{weeks.deadlinePassed} : #{weeks.deadline(${#temporals.format(deadline, 'EEE d MMM, HH:mm')})}"></span>
                 </div>
             </div>
-            <form th:if="${week.status.name() != 'PUBLISHED'}" method="post" th:action="@{/admin/weeks/{id}/generate(id=${week.id})}"
+            <div class="d-flex gap-2" th:if="${!week.published}">
+            <form method="post" th:action="@{/admin/weeks/{id}/generate(id=${week.id})}"
                   th:attr="hx-confirm=${draft.hasShifts()} ? #{generate.confirmAgain} : null">
-                <button type="submit" class="btn btn-primary" th:disabled="${draft.running()}"
+                <button type="submit" class="btn" th:classappend="${draft.hasShifts()} ? btn-outline-primary : btn-primary" th:disabled="${draft.running()}"
                         th:text="${draft.hasShifts()} ? #{generate.again} : #{week.generate}">Generate schedule</button>
             </form>
+            <form th:if="${draft.hasShifts()}" method="post" th:action="@{/admin/weeks/{id}/publish(id=${week.id})}"
+                  th:attr="hx-confirm=${draft.gaps().isEmpty()} ? #{publish.confirm} : #{publish.confirmGaps(${draft.gaps().size()})}">
+                <button type="submit" class="btn btn-primary" th:disabled="${draft.running()}" th:text="#{publish.button}">Publish to staff</button>
+            </form>
+            </div>
         </div>
 
         <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div th:if="${week.published and flashKey == null}" class="alert alert-success" role="status"
+             th:text="#{publish.banner(${#temporals.format(publishedAt, 'EEE d MMM, HH:mm')})}">Published</div>
 
         <th:block th:if="${draft.running()}">
             <div th:replace="~{admin/week-running :: running}"></div>

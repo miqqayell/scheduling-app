@@ -76,19 +76,28 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                     continue;
                 }
                 Optional<Shift> lock = input.lockedFor(emp.id(), grid.date());
-                List<Ranges.Range> usable = lock.isPresent() || !emp.isSchedulable()
-                        ? List.of() : Ranges.usable(emp, grid.day(), s.minShiftMinutes());
+                if (lock.isPresent()) {
+                    Shift fixed = lock.get();
+                    for (DayGrid.Slot slot : grid.slots()) {
+                        if (fixed.covers(slot.start(), slot.end())) {
+                            BoolVar v = model.newBoolVar("w_" + i + "_" + j + "_" + slot.index());
+                            model.addEquality(v, 1);
+                            w[i][j][slot.index()] = v;
+                        }
+                    }
+                    works[i][j] = model.newBoolVar("works_" + i + "_" + j);
+                    model.addEquality(works[i][j], 1);
+                    dayMinutes[i][j] = LinearExpr.constant(fixed.minutes());
+                    continue;
+                }
+                List<Ranges.Range> usable = emp.isSchedulable() && !input.isOff(emp.id(), grid.date())
+                        ? Ranges.usable(emp, grid.day(), s.minShiftMinutes()) : List.of();
                 List<Integer> vars = new ArrayList<>();
                 for (DayGrid.Slot slot : grid.slots()) {
-                    boolean candidate = lock.map(l -> l.covers(slot.start(), slot.end())).orElse(false)
-                            || usable.stream().anyMatch(r -> r.contains(slot.start(), slot.end()));
-                    if (candidate) {
+                    if (usable.stream().anyMatch(r -> r.contains(slot.start(), slot.end()))) {
                         BoolVar v = model.newBoolVar("w_" + i + "_" + j + "_" + slot.index());
                         w[i][j][slot.index()] = v;
                         vars.add(slot.index());
-                        if (lock.isPresent()) {
-                            model.addEquality(v, 1);
-                        }
                     }
                 }
                 if (vars.isEmpty()) {
@@ -117,11 +126,9 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 model.addLessOrEqual(worksMinusCount, 0);
                 LinearExpr minutesExpr = minutes.build();
                 dayMinutes[i][j] = minutesExpr;
-                if (lock.isEmpty()) {
-                    int dayCap = Math.min(s.maxShiftMinutes(), s.maxMinutesPerDay());
-                    model.addGreaterOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -s.minShiftMinutes()), 0);
-                    model.addLessOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -dayCap), 0);
-                }
+                int dayCap = Math.min(s.maxShiftMinutes(), s.maxMinutesPerDay());
+                model.addGreaterOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -s.minShiftMinutes()), 0);
+                model.addLessOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -dayCap), 0);
             }
         }
 
@@ -169,7 +176,9 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
             if (!any) {
                 continue;
             }
-            int cap = emp.weeklyCapMinutes(s);
+            int fixedMinutes = input.locked().stream().filter(l -> l.employeeId().equals(emp.id()))
+                    .mapToInt(Shift::minutes).sum();
+            int cap = Math.max(emp.weeklyCapMinutes(s), fixedMinutes);
             LinearExpr weekExpr = week.build();
             model.addLessOrEqual(weekExpr, cap);
             IntVar total = model.newIntVar(0, Math.max(cap, 0), "minutes_" + i);
@@ -203,6 +212,29 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 if (!d1.plusDays(1).equals(d2)) {
                     continue;
                 }
+                Optional<Shift> before = input.lockedFor(emp.id(), d1);
+                Optional<Shift> after = input.lockedFor(emp.id(), d2);
+                if (before.isPresent() && after.isPresent()) {
+                    continue;
+                }
+                if (before.isPresent()) {
+                    for (DayGrid.Slot b : grids.get(j + 1).slots()) {
+                        if (w[i][j + 1][b.index()] != null && Duration.between(d1.atTime(before.get().end()),
+                                d2.atTime(b.start())).toMinutes() < s.minRestMinutes()) {
+                            model.addEquality(w[i][j + 1][b.index()], 0);
+                        }
+                    }
+                    continue;
+                }
+                if (after.isPresent()) {
+                    for (DayGrid.Slot a : grids.get(j).slots()) {
+                        if (w[i][j][a.index()] != null && Duration.between(d1.atTime(a.end()),
+                                d2.atTime(after.get().start())).toMinutes() < s.minRestMinutes()) {
+                            model.addEquality(w[i][j][a.index()], 0);
+                        }
+                    }
+                    continue;
+                }
                 for (DayGrid.Slot a : grids.get(j).slots()) {
                     BoolVar va = w[i][j][a.index()];
                     if (va == null) {
@@ -221,7 +253,7 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 }
             }
 
-            addMaxConsecutiveDays(model, grids, works[i], s.maxConsecutiveDays());
+            addMaxConsecutiveDays(model, input, emp.id(), grids, works[i], s.maxConsecutiveDays());
         }
 
         model.minimize(objective);
@@ -294,7 +326,8 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
         objective.addTerm(missing, (long) weights.uncovered() * 60);
     }
 
-    private static void addMaxConsecutiveDays(CpModel model, List<DayGrid> grids, BoolVar[] works, int max) {
+    private static void addMaxConsecutiveDays(CpModel model, SchedulingInput input, String employeeId,
+                                              List<DayGrid> grids, BoolVar[] works, int max) {
         if (max <= 0 || grids.isEmpty()) {
             return;
         }
@@ -309,7 +342,11 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
         for (LocalDate start = first; !start.plusDays(max).isAfter(last); start = start.plusDays(1)) {
             LinearExprBuilder window = LinearExpr.newBuilder();
             int count = 0;
+            int fixed = 0;
             for (int k = 0; k <= max; k++) {
+                if (input.lockedFor(employeeId, start.plusDays(k)).isPresent()) {
+                    fixed++;
+                }
                 BoolVar v = byDate.get(start.plusDays(k));
                 if (v != null) {
                     window.add(v);
@@ -317,7 +354,7 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 }
             }
             if (count > max) {
-                model.addLessOrEqual(window, max);
+                model.addLessOrEqual(window, Math.max(max, fixed));
             }
         }
     }

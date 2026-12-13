@@ -1,6 +1,7 @@
 package be.store.scheduler.scheduling.solver;
 
 import be.store.scheduler.scheduling.io.WeekFiles;
+import be.store.scheduler.scheduling.model.DayOff;
 import be.store.scheduler.scheduling.model.Diagnostic;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.Gap;
@@ -173,6 +174,54 @@ class CpSatScheduleGeneratorTest {
         assertThat(result.shifts()).contains(manual);
         assertThat(result.shifts()).filteredOn(s -> s.employeeId().equals("helper")).hasSize(1);
         assertThat(validator.validate(input, result.shifts())).isEmpty();
+    }
+
+    @Test
+    void someoneRemovedFromADayIsNotPlannedThatDayAgain() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "09:00", "13:00", 1), dayWithoutSkills(1, "09:00", "13:00", 1)),
+                List.of(person("removed", Set.of(), allWeek("09:00", "13:00"))))
+                .withDaysOff(List.of(new DayOff("removed", MONDAY)));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.shifts()).extracting(Shift::date).containsExactly(MONDAY.plusDays(1));
+        assertThat(result.diagnostics()).extracting(Diagnostic::message)
+                .contains("Monday 14 09:00–13:00: needs 1 person, nobody is available.");
+    }
+
+    @Test
+    void shiftsFixedAgainstARuleNeverBlockTheRestOfTheWeek() {
+        List<Shift> fixed = new ArrayList<>(List.of(shift("boss", 0, "15:00", "21:00"), shift("boss", 1, "05:30", "14:30")));
+        for (int d = 2; d < 6; d++) {
+            fixed.add(shift("boss", d, "10:00", "14:00"));
+        }
+        SchedulingInput input = input(List.of(day(0, "05:30", "21:00", 1), day(1, "05:30", "21:00", 1),
+                day(2, "05:30", "21:00", 1), day(3, "05:30", "21:00", 1), day(4, "05:30", "21:00", 1),
+                day(5, "05:30", "21:00", 1)), List.of(
+                withMaxHours(person("boss", Set.of("OPEN", "CLOSE"), allWeek("05:30", "21:00")), 10),
+                person("helper", Set.of("OPEN", "CLOSE"), allWeek("05:30", "21:00"))))
+                .withLocked(fixed);
+
+        ScheduleResult result = generator.generate(input);
+
+        assertThat(result.hasSchedule()).as(result.diagnostics().toString()).isTrue();
+        assertThat(result.shifts()).containsAll(fixed);
+        assertThat(result.shifts()).anyMatch(s -> s.employeeId().equals("helper"));
+    }
+
+    @Test
+    void restIsMeasuredFromTheExactEndOfAFixedShift() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "05:30", "21:00", 1), dayWithoutSkills(1, "05:30", "12:00", 1)),
+                List.of(person("a", Set.of(), allWeek("05:30", "21:00"))))
+                .withLocked(List.of(shift("a", 0, "14:00", "20:10")));
+
+        ScheduleResult result = generator.generate(input);
+
+        assertThat(validator.validate(input, result.shifts())).isEmpty();
+        assertThat(result.shifts()).anySatisfy(s -> {
+            assertThat(s.date()).isEqualTo(MONDAY.plusDays(1));
+            assertThat(s.start()).isEqualTo(t("07:30"));
+        });
     }
 
     @Test

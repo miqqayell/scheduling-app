@@ -38,7 +38,7 @@ public class AdminController {
         return "admin/overview";
     }
 
-    @GetMapping("/{section:overtime|log}")
+    @GetMapping("/{section:overtime}")
     public String section(@PathVariable String section, Model model) {
         model.addAttribute("section", section);
         return "admin/empty-section";

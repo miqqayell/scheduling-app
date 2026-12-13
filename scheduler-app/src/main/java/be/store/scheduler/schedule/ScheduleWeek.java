@@ -39,6 +39,9 @@ public class ScheduleWeek {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
     @OneToMany(mappedBy = "week", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("date")
     private List<WeekDayOverride> overrides = new ArrayList<>();
@@ -69,6 +72,19 @@ public class ScheduleWeek {
         if (status == WeekStatus.COLLECTING_AVAILABILITY) {
             status = WeekStatus.DRAFT;
         }
+    }
+
+    public void publish(Instant now) {
+        status = WeekStatus.PUBLISHED;
+        publishedAt = now;
+    }
+
+    public boolean isPublished() {
+        return status == WeekStatus.PUBLISHED;
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
     }
 
     public boolean isDeadlinePassed(Instant now) {

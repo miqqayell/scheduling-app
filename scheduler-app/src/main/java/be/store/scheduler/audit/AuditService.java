@@ -11,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Service
 public class AuditService {
@@ -27,7 +28,15 @@ public class AuditService {
         this.clock = clock;
     }
 
-    public record Target(String type, String id, String label) {
+    public record Target(String type, String id, String label, LocalDate weekStart) {
+
+        public Target(String type, String id, String label) {
+            this(type, id, label, null);
+        }
+
+        public Target inWeek(LocalDate monday) {
+            return new Target(type, id, label, monday);
+        }
 
         public static Target of(Employee employee) {
             return new Target("EMPLOYEE", String.valueOf(employee.getId()), employee.shortName());
@@ -58,7 +67,8 @@ public class AuditService {
                 target == null ? null : target.id(),
                 target == null ? null : target.label(),
                 toJson(before),
-                toJson(after)));
+                toJson(after),
+                target == null ? null : target.weekStart()));
     }
 
     private String toJson(Object state) {

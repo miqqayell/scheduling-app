@@ -34,6 +34,17 @@ public class SchedulingConfig {
     }
 
     @Bean
+    TaskExecutor mailExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setThreadNamePrefix("mail-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(30);
+        executor.initialize();
+        return executor;
+    }
+
+    @Bean
     ApplicationRunner failInterruptedSolverRuns(SolverRunRepository runs, PlatformTransactionManager tm, Clock clock) {
         return (ApplicationArguments args) -> new TransactionTemplate(tm)
                 .executeWithoutResult(status -> runs.failRunning(Instant.now(clock)));

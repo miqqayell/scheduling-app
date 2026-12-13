@@ -13,7 +13,7 @@
     <th:block th:if="${draft.hasShifts()}">
         <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-2">
             <div>
-                <h2 class="h4 mb-0" th:text="#{draft.title}">Draft schedule</h2>
+                <h2 class="h4 mb-0" th:text="${week.published} ? #{draft.title.published} : #{draft.title}">Draft schedule</h2>
                 <div class="small text-body-secondary">
                     <span th:if="${run != null and run.durationMs != null}"
                           th:text="#{draft.generatedIn(${#numbers.formatDecimal(run.durationMs / 1000.0, 1, 1)})}">Generated in 4.2 s</span>
@@ -39,7 +39,10 @@
             <div class="draft-grid">
                 <div class="draft-day" th:each="d : ${draft.days()}">
                     <div class="draft-day-head">
-                        <div class="fw-semibold" th:text="${#temporals.format(d.date(), 'EEE d')}">Mon 7</div>
+                        <a class="d-flex justify-content-between text-decoration-none" th:href="@{/admin/weeks/{id}/days/{date}(id=${week.id},date=${d.date()})}">
+                            <span class="fw-semibold text-body" th:text="${#temporals.format(d.date(), 'EEE d')}">Mon 7</span>
+                            <span class="small" th:text="#{action.edit}">Edit</span>
+                        </a>
                         <div class="small text-body-secondary"
                              th:text="|${#temporals.format(d.opensAt(), 'HH:mm')}–${#temporals.format(d.closesAt(), 'HH:mm')}|">05:30–21:00</div>
                         <div class="coverage-strip" th:attr="aria-label=#{draft.coverage}">
@@ -52,6 +55,8 @@
                         <div class="shift-name">
                             <span th:text="${c.name()}">Lena Maes</span>
                             <span th:if="${c.preferred()}" class="pref-star" th:title="#{availability.preferred}">★</span>
+                            <span th:if="${c.locked() and !week.published}" class="status-badge chip-locked" th:text="#{draft.locked}">locked</span>
+                            <span th:if="${c.changed()}" class="status-badge chip-changed" th:text="#{draft.changed}">changed</span>
                         </div>
                         <div>
                             <th:block th:each="s : ${c.skills()}">
@@ -60,7 +65,8 @@
                             <span class="small text-body-secondary" th:text="${@hours.format(c.minutes())}">8.5 h</span>
                         </div>
                     </div>
-                    <div class="gap-card" th:each="g : ${d.gaps()}" th:text="${g}">05:30–07:00 nobody</div>
+                    <a class="gap-card" th:each="g : ${d.gaps()}" th:text="${g}"
+                       th:href="@{/admin/weeks/{id}/days/{date}(id=${week.id},date=${d.date()})}">05:30–07:00 nobody</a>
                 </div>
             </div>
         </div>

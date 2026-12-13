@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head(${#temporals.format(view.day().date(), 'EEEE d MMMM')})}"></head>
+<body hx-boost="true">
+<div class="admin-shell" th:with="base=|/admin/weeks/${view.week().id}/days/${view.day().date()}|">
+    <nav th:replace="~{fragments/layout :: adminSidebar}"></nav>
+    <main class="admin-main">
+        <a th:href="@{/admin/weeks/{id}(id=${view.week().id})}" class="small text-decoration-none"
+           th:text="#{day.back(${view.week().isoWeek()})}">← Back to week 51</a>
+        <div class="page-header mt-2">
+            <div>
+                <h1 class="h3 mb-1" th:text="${#temporals.format(view.day().date(), 'EEEE d MMMM')}">Thursday 17 December</h1>
+                <div class="text-body-secondary">
+                    <span th:text="#{day.open(${#temporals.format(view.day().opensAt(), 'HH:mm')}, ${#temporals.format(view.day().closesAt(), 'HH:mm')})}">Open 05:30–21:00</span>
+                    · <span th:text="#{'week.status.' + ${view.week().status}}">Draft</span>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <a th:if="${view.previous() != null}" class="btn btn-sm btn-outline-secondary"
+                   th:href="@{/admin/weeks/{id}/days/{date}(id=${view.week().id},date=${view.previous()})}"
+                   th:text="|‹ ${#temporals.format(view.previous(), 'EEE')}|">‹ Wed</a>
+                <a th:if="${view.next() != null}" class="btn btn-sm btn-outline-secondary"
+                   th:href="@{/admin/weeks/{id}/days/{date}(id=${view.week().id},date=${view.next()})}"
+                   th:text="|${#temporals.format(view.next(), 'EEE')} ›|">Fri ›</a>
+            </div>
+        </div>
+
+        <div th:replace="~{fragments/layout :: flash}"></div>
+        <div th:if="${view.running()}" class="alert alert-info" th:text="#{edit.error.running}"></div>
+        <div th:if="${view.week().published}" class="alert alert-info py-2 small" th:text="#{day.publishedHint}"></div>
+
+        <div th:if="${pending != null}" class="alert alert-warning" role="alert" id="pending-edit">
+            <strong th:text="#{day.pending.title}">This breaks a rule</strong>
+            <ul class="mb-2 mt-1"><li th:each="w : ${pending.warnings()}" th:text="${w}"></li></ul>
+            <form method="post" th:action="@{${pending.action()}}" class="d-flex gap-2">
+                <input th:if="${pending.employeeId() != null}" type="hidden" name="employeeId" th:value="${pending.employeeId()}">
+                <input type="hidden" name="start" th:value="${#temporals.format(pending.start(), 'HH:mm')}">
+                <input type="hidden" name="end" th:value="${#temporals.format(pending.end(), 'HH:mm')}">
+                <input type="hidden" name="anyway" value="true">
+                <button type="submit" class="btn btn-warning btn-sm" th:text="#{day.pending.anyway}">Save anyway</button>
+                <a class="btn btn-link btn-sm" th:href="@{${base}}" th:text="#{action.cancel}">Cancel</a>
+            </form>
+        </div>
+
+        <div class="panel">
+            <div class="coverage-strip coverage-strip-large" th:attr="aria-label=#{draft.coverage}">
+                <span th:each="c : ${view.day().cells()}" th:class="|cov cov-${c.state()}|"
+                      th:title="|${#temporals.format(c.start(), 'HH:mm')}–${#temporals.format(c.end(), 'HH:mm')}: ${c.planned()} / ${c.needed()}|"></span>
+            </div>
+            <div class="d-flex justify-content-between small text-body-secondary">
+                <span th:text="${#temporals.format(view.day().opensAt(), 'HH:mm')}">05:30</span>
+                <span th:text="${#temporals.format(view.day().closesAt(), 'HH:mm')}">21:00</span>
+            </div>
+            <div th:if="${view.day().gaps().isEmpty() and view.warnings().isEmpty()}" class="alert alert-success py-2 mb-0 mt-2"
+                 th:text="#{day.allGood}">All rules met and every half hour is covered.</div>
+            <div th:if="${!view.day().gaps().isEmpty()}" class="alert alert-danger py-2 mb-0 mt-2">
+                <strong th:text="#{draft.gaps.title}">Not covered yet</strong>
+                <ul class="mb-0"><li th:each="g : ${view.day().gaps()}" th:text="${g}"></li></ul>
+            </div>
+            <div th:if="${!view.warnings().isEmpty()}" class="alert alert-warning py-2 mb-0 mt-2">
+                <strong th:text="#{draft.violations}">Broken by hand:</strong>
+                <ul class="mb-0"><li th:each="w : ${view.warnings()}" th:text="${w}"></li></ul>
+            </div>
+        </div>
+
+        <h2 class="h5 mt-4" th:text="#{day.onThisDay}">Working this day</h2>
+        <div class="empty-state py-3" th:if="${view.day().cards().isEmpty()}" th:text="#{day.nobody}"></div>
+        <div class="panel edit-row" th:each="c : ${view.day().cards()}">
+            <div class="edit-who">
+                <span class="fw-semibold" th:text="${c.name()}">Lena Maes</span>
+                <span th:if="${c.preferred()}" class="pref-star" th:title="#{availability.preferred}">★</span>
+                <span th:if="${c.locked()}" class="status-badge chip-locked" th:text="#{draft.locked}">locked</span>
+                <span th:if="${c.changed()}" class="status-badge chip-changed" th:text="#{draft.changed}">changed</span>
+                <div>
+                    <th:block th:each="s : ${c.skills()}">
+                        <span th:replace="~{fragments/layout :: skillBadge(${s.code}, ${s.shortLabel}, ${s.label})}"></span>
+                    </th:block>
+                </div>
+            </div>
+            <form method="post" class="edit-times" th:action="@{|${base}/shifts/${c.id()}|}">
+                <select name="start" class="form-select form-select-sm" th:attr="aria-label=#{availability.from}">
+                    <option th:unless="${#lists.contains(view.starts(), c.start())}" selected th:value="${#temporals.format(c.start(), 'HH:mm')}" th:text="${#temporals.format(c.start(), 'HH:mm')}"></option>
+                    <option th:each="t : ${view.starts()}" th:value="${#temporals.format(t, 'HH:mm')}" th:selected="${t == c.start()}" th:text="${#temporals.format(t, 'HH:mm')}">05:30</option>
+                </select>
+                –
+                <select name="end" class="form-select form-select-sm" th:attr="aria-label=#{availability.to}">
+                    <option th:unless="${#lists.contains(view.ends(), c.end())}" selected th:value="${#temporals.format(c.end(), 'HH:mm')}" th:text="${#temporals.format(c.end(), 'HH:mm')}"></option>
+                    <option th:each="t : ${view.ends()}" th:value="${#temporals.format(t, 'HH:mm')}" th:selected="${t == c.end()}" th:text="${#temporals.format(t, 'HH:mm')}">14:00</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary" th:disabled="${view.running()}" th:text="#{day.saveTimes}">Save times</button>
+            </form>
+            <div class="row-actions">
+                <form th:if="${c.locked() and !view.week().published}" method="post" th:action="@{|${base}/shifts/${c.id()}/unlock|}">
+                    <button type="submit" class="btn btn-sm btn-link" th:disabled="${view.running()}" th:text="#{day.unlock}">Unlock</button>
+                </form>
+                <form method="post" th:action="@{|${base}/shifts/${c.id()}/remove|}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" th:disabled="${view.running()}" th:text="#{day.remove}">Remove</button>
+                </form>
+            </div>
+        </div>
+
+        <h2 class="h5 mt-4" th:text="#{day.others}">Who else could work</h2>
+        <div class="panel edit-row" th:each="o : ${view.options()}" th:classappend="|option-${o.state()}|">
+            <div class="edit-who">
+                <span class="fw-semibold" th:text="${o.name()}">Nina Kowalski</span>
+                <span th:if="${o.fillsGap() and (o.state().name() == 'AVAILABLE' or o.state().name() == 'PARTLY')}" class="status-badge chip-fills" th:text="#{day.fillsGap}">fills a gap</span>
+                <span th:if="${o.request() != null}" class="status-badge" th:classappend="|chip-request-${o.request()}|"
+                      th:text="#{'request.status.' + ${o.request()}}">asked</span>
+                <div>
+                    <th:block th:each="s : ${o.skills()}">
+                        <span th:replace="~{fragments/layout :: skillBadge(${s.code}, ${s.shortLabel}, ${s.label})}"></span>
+                    </th:block>
+                </div>
+                <div class="small option-text">
+                    <span th:if="${!o.submitted()}" th:text="#{day.notFilledIn}">Did not fill in availability</span>
+                    <span th:if="${o.submitted() and o.availability().isEmpty()}" th:text="#{availability.notAvailable}">Not available</span>
+                    <span th:if="${!o.availability().isEmpty()}" th:text="#{day.available}">Available</span>
+                    <span th:each="r : ${o.availability()}" th:text="|${#temporals.format(r.start(), 'HH:mm')}–${#temporals.format(r.end(), 'HH:mm')}|">15:00–21:00</span>
+                    · <span th:text="#{day.hoursThisWeek(${@hours.format(o.planned())}, ${@hours.format(o.cap())})}">8 h of 20 h this week</span>
+                </div>
+                <div class="small text-warning-emphasis" th:each="w : ${o.warnings()}" th:text="${w}"></div>
+                <div class="small text-body-secondary" th:if="${o.removed()}">
+                    <span th:text="#{day.removedByHand}">You removed this person, so Re-generate won't plan them this day.</span>
+                    <form class="d-inline" method="post" th:action="@{|${base}/removals/${o.employeeId()}/undo|}">
+                        <button type="submit" class="btn btn-link btn-sm p-0" th:disabled="${view.running()}" th:text="#{day.allowAgain}">Allow again</button>
+                    </form>
+                </div>
+            </div>
+            <form th:if="${o.state().name() != 'AT_MAX' and o.suggestedStart() != null and !(o.state().name() == 'NOT_AVAILABLE' and (o.request() != null and o.request().name() == 'PENDING' or view.past()))}"
+                  method="post" class="edit-times"
+                  th:action="${o.state().name() == 'NOT_AVAILABLE'} ? @{|${base}/requests|} : @{|${base}/shifts|}">
+                <input type="hidden" name="employeeId" th:value="${o.employeeId()}">
+                <select name="start" class="form-select form-select-sm" th:attr="aria-label=#{availability.from}">
+                    <option th:each="t : ${view.starts()}" th:value="${#temporals.format(t, 'HH:mm')}" th:selected="${t == o.suggestedStart()}" th:text="${#temporals.format(t, 'HH:mm')}">15:00</option>
+                </select>
+                –
+                <select name="end" class="form-select form-select-sm" th:attr="aria-label=#{availability.to}">
+                    <option th:each="t : ${view.ends()}" th:value="${#temporals.format(t, 'HH:mm')}" th:selected="${t == o.suggestedEnd()}" th:text="${#temporals.format(t, 'HH:mm')}">21:00</option>
+                </select>
+                <button th:if="${o.state().name() == 'AVAILABLE'}" type="submit" class="btn btn-sm btn-primary" th:disabled="${view.running()}" th:text="#{day.add}">Add</button>
+                <button th:if="${o.state().name() == 'PARTLY'}" type="submit" name="anyway" value="true" class="btn btn-sm btn-warning" th:disabled="${view.running()}" th:text="#{day.addAnyway}">Add anyway</button>
+                <button th:if="${o.state().name() == 'NOT_AVAILABLE'}" type="submit" class="btn btn-sm btn-outline-secondary" th:text="#{day.ask}">Ask to work</button>
+            </form>
+            <span th:if="${o.state().name() == 'AT_MAX'}" class="small text-body-secondary" th:text="#{day.atMax}">At the weekly maximum</span>
+        </div>
+        <p class="small text-body-secondary mt-3" th:text="#{day.footer}"></p>
+    </main>
+</div>
+</body>
+</html>

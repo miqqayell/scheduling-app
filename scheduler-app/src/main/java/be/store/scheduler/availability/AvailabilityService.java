@@ -147,6 +147,23 @@ public class AvailabilityService {
     }
 
     @Transactional
+    public void addOnRequest(Long employeeId, LocalDate date, LocalTime start, LocalTime end) {
+        LocalTime from = start;
+        LocalTime to = end;
+        boolean preferred = false;
+        for (AvailabilitySlot slot : slots.findByEmployeeIdAndDateOrderByStartTimeAsc(employeeId, date)) {
+            if (slot.getStartTime().isAfter(to) || slot.getEndTime().isBefore(from)) {
+                continue;
+            }
+            from = slot.getStartTime().isBefore(from) ? slot.getStartTime() : from;
+            to = slot.getEndTime().isAfter(to) ? slot.getEndTime() : to;
+            preferred |= slot.isPreferred();
+            slots.delete(slot);
+        }
+        save(employeeId, date, from, to, preferred);
+    }
+
+    @Transactional
     public void cannotWorkWeek(Actor actor, Long employeeId, LocalDate monday) {
         if (!actor.manager() && !weekOpenForStudents(monday)) {
             throw new BusinessRuleException("availability.error.locked");
@@ -224,7 +241,7 @@ public class AvailabilityService {
         }
         weekStates.save(state);
         if (first) {
-            Target target = Target.of(employee);
+            Target target = Target.of(employee).inWeek(monday);
             Map<String, Object> after = Map.of("week", monday.toString(), "slots", countSlots(employeeId, monday));
             if (actor.manager() && !actor.employeeId().equals(employeeId)) {
                 audit.record(AuditAction.AVAILABILITY_CHANGED_BY_MANAGER, target, null, after);
@@ -377,7 +394,7 @@ public class AvailabilityService {
 
     private void recordManagerChange(Actor actor, Employee employee, LocalDate date, String what) {
         if (actor.manager() && !employee.getId().equals(actor.employeeId())) {
-            audit.record(AuditAction.AVAILABILITY_CHANGED_BY_MANAGER, Target.of(employee), null,
+            audit.record(AuditAction.AVAILABILITY_CHANGED_BY_MANAGER, Target.of(employee).inWeek(Weeks.mondayOf(date)), null,
                     Map.of("date", date.toString(), "change", what));
         }
     }

@@ -4,7 +4,64 @@
 <body>
 <main class="student-page">
     <header th:replace="~{fragments/layout :: studentHeader(#{student.myShifts.title})}"></header>
-    <div class="empty-state" th:text="#{student.myShifts.empty}"></div>
+
+    <div th:if="${week == null}" class="empty-state" th:text="#{student.myShifts.empty}"></div>
+
+    <th:block th:if="${week != null}">
+        <nav class="month-nav">
+            <a th:if="${week.previous() != null}" class="btn btn-sm btn-outline-secondary" th:href="@{/my-shifts(week=${week.previous()})}" th:attr="aria-label=#{shifts.previousWeek}">‹</a>
+            <span th:unless="${week.previous() != null}" class="btn btn-sm btn-outline-secondary disabled">‹</span>
+            <div class="text-center">
+                <strong th:text="#{availability.week(${week.isoWeek()})}">Week 51</strong>
+                <div class="small text-body-secondary" th:text="|${#temporals.format(week.monday(), 'd MMM')} – ${#temporals.format(week.sunday(), 'd MMM')}|">14 – 20 Dec</div>
+            </div>
+            <a th:if="${week.next() != null}" class="btn btn-sm btn-outline-secondary" th:href="@{/my-shifts(week=${week.next()})}" th:attr="aria-label=#{shifts.nextWeek}">›</a>
+            <span th:unless="${week.next() != null}" class="btn btn-sm btn-outline-secondary disabled">›</span>
+        </nav>
+
+        <div class="shifts-layout">
+            <div>
+                <div class="panel mb-3">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                        <span class="text-body-secondary small" th:text="#{shifts.hours}">Your hours this week</span>
+                        <strong th:text="|${@hours.format(week.plannedMinutes())} / ${@hours.format(week.capMinutes())}|">15 h / 20 h</strong>
+                    </div>
+                    <meter class="hours-meter" min="0" th:max="${week.capMinutes() == 0 ? 1 : week.capMinutes()}" th:value="${week.plannedMinutes()}"></meter>
+                    <div class="small text-body-secondary" th:text="#{shifts.published(${#temporals.format(week.publishedAt(), 'EEE d MMM, HH:mm')})}">Published</div>
+                </div>
+
+                <div th:if="${week.shifts().isEmpty()}" class="empty-state" th:text="#{shifts.none}"></div>
+                <article class="my-shift" th:each="s : ${week.shifts()}" th:classappend="${s.past()} ? past">
+                    <div class="my-shift-date">
+                        <span th:text="${#temporals.format(s.date(), 'EEE')}">Tue</span>
+                        <strong th:text="${s.date().dayOfMonth}">15</strong>
+                    </div>
+                    <div>
+                        <div class="shift-time fs-5">
+                            <span th:text="|${#temporals.format(s.start(), 'HH:mm')} – ${#temporals.format(s.end(), 'HH:mm')}|">15:00 – 21:00</span>
+                            <span th:if="${s.changed()}" class="status-badge chip-changed" th:text="#{draft.changed}">changed</span>
+                        </div>
+                        <div class="small text-body-secondary">
+                            <span th:text="${@hours.format(s.minutes())}">6 h</span>
+                            <span th:if="${!s.colleagues().isEmpty()}" th:text="|· #{shifts.with(${#strings.listJoin(s.colleagues(), ', ')})}|">· with Lena</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <details class="panel team-schedule" open>
+                <summary class="fw-semibold" th:text="#{shifts.team}">Whole team this week</summary>
+                <div class="team-day" th:each="d : ${week.team()}">
+                    <div class="fw-semibold small" th:text="${#temporals.format(d.date(), 'EEEE d MMM')}">Monday 14 Dec</div>
+                    <div class="small text-body-secondary" th:if="${d.shifts().isEmpty()}">–</div>
+                    <div class="team-shift" th:each="s : ${d.shifts()}" th:classappend="${s.mine()} ? mine">
+                        <span th:text="|${#temporals.format(s.start(), 'HH:mm')}–${#temporals.format(s.end(), 'HH:mm')}|">05:30–14:00</span>
+                        <span th:text="${s.name()}">Lena M.</span>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </th:block>
 </main>
 <nav th:replace="~{fragments/layout :: studentTabs}"></nav>
 </body>
