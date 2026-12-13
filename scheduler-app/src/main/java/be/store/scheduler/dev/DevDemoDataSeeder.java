@@ -9,6 +9,7 @@ import be.store.scheduler.employee.EmployeeRepository;
 import be.store.scheduler.employee.Role;
 import be.store.scheduler.employee.Skill;
 import be.store.scheduler.employee.SkillRepository;
+import be.store.scheduler.rules.CoverageRule;
 import be.store.scheduler.rules.CoverageRuleRepository;
 import be.store.scheduler.schedule.DayHours;
 import be.store.scheduler.schedule.StoreCalendar;
@@ -25,9 +26,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -80,15 +83,15 @@ public class DevDemoDataSeeder implements ApplicationRunner {
     }
 
     private static final List<Person> TEAM = List.of(
-            new Person("Lena", "Maes", Role.SENIOR_STUDENT, Set.of("OPEN", "CLOSE", "CASH_COUNT"), true,
+            new Person("Lena", "Maes", Role.SENIOR_STUDENT, Set.of("OPEN", "CLOSE", "CASH_COUNT", "BAKERY"), true,
                     week(0, "05:30-14:00", 1, "05:30-14:00", 3, "05:30-14:00", 5, "06:30-21:00"), false),
             new Person("Omar", "Haddad", Role.SENIOR_STUDENT, Set.of("OPEN", "CLOSE", "CASH_COUNT", "BAKERY"), true,
                     week(1, "14:00-21:00", 2, "05:30-21:00", 4, "05:30-14:00", 6, "06:30-21:00"), false),
-            new Person("Sofia", "Petrova", Role.SENIOR_STUDENT, Set.of("OPEN", "CASH_COUNT"), true,
+            new Person("Sofia", "Petrova", Role.SENIOR_STUDENT, Set.of("OPEN", "CASH_COUNT", "BAKERY"), true,
                     week(0, "05:30-12:00", 2, "05:30-12:00", 4, "05:30-21:00", 6, "06:30-14:00"), false),
-            new Person("Bram", "Peeters", Role.STUDENT, Set.of("OPEN"), false,
+            new Person("Bram", "Peeters", Role.STUDENT, Set.of("OPEN", "BAKERY"), false,
                     week(1, "05:30-11:00", 3, "05:30-11:00", 5, "06:30-13:00"), false),
-            new Person("Nina", "Kowalski", Role.STUDENT, Set.of("CLOSE", "CASH_COUNT"), false,
+            new Person("Nina", "Kowalski", Role.STUDENT, Set.of("CLOSE", "CASH_COUNT", "BAKERY"), false,
                     week(0, "15:00-21:00", 2, "15:00-21:00", 3, "16:00-21:00", 5, "14:00-21:00"), false),
             new Person("Jules", "Martin", Role.STUDENT, Set.of("BAKERY", "CLOSE"), false,
                     week(0, "14:00-21:00", 4, "15:00-21:00", 6, "12:00-21:00"), false),
@@ -96,13 +99,13 @@ public class DevDemoDataSeeder implements ApplicationRunner {
                     week(0, "10:00-16:00", 1, "10:00-16:00", 3, "09:00-16:00"), false),
             new Person("Tom", "Janssens", Role.STUDENT, Set.of(), false,
                     week(1, "16:00-21:00", 2, "16:00-21:00", 4, "16:00-21:00", 5, "15:00-21:00"), true),
-            new Person("Yara", "De Smet", Role.STUDENT, Set.of(), false,
+            new Person("Yara", "De Smet", Role.STUDENT, Set.of("BAKERY"), false,
                     week(2, "10:00-15:00", 4, "11:00-17:00", 5, "08:00-15:00", 6, "10:00-16:00"), false),
-            new Person("Lucas", "Novak", Role.STUDENT, Set.of(), false,
+            new Person("Lucas", "Novak", Role.STUDENT, Set.of("BAKERY"), false,
                     week(0, "11:00-16:00", 2, "13:00-17:00", 3, "13:00-21:00"), false),
-            new Person("Emma", "Claes", Role.STUDENT, Set.of(), false,
+            new Person("Emma", "Claes", Role.STUDENT, Set.of("BAKERY"), false,
                     week(1, "08:00-14:00", 3, "07:00-15:00", 5, "13:00-21:00", 6, "13:00-21:00"), true),
-            new Person("Ilias", "Aziz", Role.STUDENT, Set.of("CLOSE"), false,
+            new Person("Ilias", "Aziz", Role.STUDENT, Set.of("CLOSE", "BAKERY"), false,
                     week(0, "16:00-21:00", 1, "16:30-21:00", 4, "14:00-21:00", 6, "14:00-21:00"), false));
 
     @Override
@@ -167,6 +170,24 @@ public class DevDemoDataSeeder implements ApplicationRunner {
                 weekStates.save(state);
             }
         }
+        if (coverageRules.count() == 0) {
+            addCoverage(now);
+        }
         log.info("Demo team created ({} people, password from DEMO_PASSWORD)", TEAM.size());
+    }
+
+    private void addCoverage(Instant now) {
+        Skill bakery = skills.findByCode("BAKERY").orElseThrow();
+        coverageRules.save(new CoverageRule(EnumSet.allOf(DayOfWeek.class), LocalTime.of(5, 30), LocalTime.of(21, 0), 1, bakery, now));
+        busy(DayOfWeek.TUESDAY, "10:00", "14:00", now);
+        busy(DayOfWeek.WEDNESDAY, "15:00", "21:00", now);
+        busy(DayOfWeek.THURSDAY, "09:00", "10:30", now);
+        busy(DayOfWeek.FRIDAY, "16:00", "17:00", now);
+        busy(DayOfWeek.SATURDAY, "08:00", "15:00", now);
+        busy(DayOfWeek.SUNDAY, "10:30", "16:00", now);
+    }
+
+    private void busy(DayOfWeek day, String from, String to, Instant now) {
+        coverageRules.save(new CoverageRule(EnumSet.of(day), LocalTime.parse(from), LocalTime.parse(to), 2, null, now));
     }
 }

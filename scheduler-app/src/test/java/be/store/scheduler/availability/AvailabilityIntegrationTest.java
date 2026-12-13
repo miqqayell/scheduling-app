@@ -31,6 +31,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -245,5 +246,36 @@ class AvailabilityIntegrationTest {
                 .andExpect(content().string(containsString("Deadline Wed 3 Mar, 20:00")))
                 .andExpect(content().string(containsString("Not filled in yet")))
                 .andExpect(content().string(containsString("class=\"cal-grid\"")));
+    }
+
+    @Test
+    void managerAsksOnlyThePeopleWhoDidNotFillInTheWeek() throws Exception {
+        LoggedIn lazy = TestUsers.student(mvc, invites, mails, "Lazy", Set.of());
+        LoggedIn quick = TestUsers.student(mvc, invites, mails, "Quick", Set.of());
+        mvc.perform(addRange(quick.session(), NEXT_TUESDAY, "09:00", "14:00")).andExpect(status().isOk());
+        MockHttpSession admin = Sessions.admin(mvc);
+
+        mvc.perform(get("/admin/weeks").session(admin)).andExpect(content().string(containsString("Ask for availability")));
+        mvc.perform(post("/admin/weeks/remind").session(admin).with(csrf()).param("monday", NEXT_MONDAY.toString()))
+                .andExpect(flash().attribute("flashKey", "reminder.flash"));
+
+        for (int i = 0; i < 50 && mails.sentTo(lazy.employee().getEmail()).stream().noneMatch(m -> m.subject().contains("When can you work")); i++) {
+            Thread.sleep(100);
+        }
+        assertThat(mails.sentTo(lazy.employee().getEmail())).filteredOn(m -> m.subject().contains("When can you work in week 10"))
+                .singleElement().satisfies(m -> assertThat(m.body()).contains("8 Mar – 14 Mar").contains("/availability?month=2027-03"));
+        assertThat(mails.sentTo(quick.employee().getEmail())).noneMatch(m -> m.subject().contains("When can you work"));
+        mvc.perform(get("/admin/weeks").session(admin)).andExpect(content().string(containsString("Last asked Mon 1 Mar, 10:00")));
+
+        mvc.perform(get("/notifications").session(lazy.session()))
+                .andExpect(content().string(containsString("When can you work in week 10?")));
+        mvc.perform(get("/notifications").session(quick.session()))
+                .andExpect(content().string(not(containsString("When can you work in week 10?"))));
+
+        clock.setLocal(LocalDateTime.of(2027, 3, 3, 20, 0));
+        mvc.perform(post("/admin/weeks/remind").session(Sessions.admin(mvc)).with(csrf()).param("monday", NEXT_MONDAY.toString()))
+                .andExpect(flash().attribute("flashKey", "reminder.error.closed"));
+        mvc.perform(post("/admin/weeks/remind").session(lazy.session()).with(csrf()).param("monday", NEXT_MONDAY.toString()))
+                .andExpect(status().isForbidden());
     }
 }

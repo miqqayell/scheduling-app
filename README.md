@@ -3,7 +3,7 @@
 Weekly staff scheduler for a convenience store. Students enter availability; a **constraint solver
 (Google OR-Tools CP-SAT)** builds a schedule that is guaranteed to respect the store's hard rules.
 
-> Status: **Phase 5 – edit and publish.** The manager adjusts the generated draft per day, asks people to work and publishes the week; staff see it under *My shifts*. Overtime comes next.
+> Status: **Phase 5 – edit and publish.** The manager adjusts the generated draft by drag and drop or per day, asks people for availability or an extra shift, and publishes (or unpublishes) the week; staff see their shifts in their calendar. Overtime comes next.
 
 ## Modules
 
@@ -77,13 +77,15 @@ Any week from the app can be downloaded on its week page (*Download the generato
 ```jsonc
 {
   "weekStart": "2026-12-14",                              // a Monday
-  "settings": { "slotMinutes": 30, "minShiftHours": 3, "maxShiftHours": 8.5, "maxHoursPerWeek": 20,
-                "maxHoursPerDay": 9, "minRestHours": 11, "maxConsecutiveDays": 5, "timeLimitSeconds": 10 },
+  "settings": { "slotMinutes": 30, "minShiftHours": 3, "maxShiftHours": 8.5,
+                "usualMinShiftHours": 5, "usualMaxShiftHours": 7, "maxHoursPerWeek": 20, "maxHoursPerDay": 9,
+                "minRestHours": 11, "maxConsecutiveDays": 5, "timeLimitSeconds": 10 },
   "openingSkill": "OPEN", "closingSkill": "CLOSE",
   "skills": { "OPEN": "Open the store", "CLOSE": "Close the store" },
   "days": {
     "MON": { "hours": "05:30-21:00", "needs": ["05:30-21:00 1"] },
-    "SAT": { "hours": "06:30-21:00", "needs": ["06:30-21:00 1", "11:00-15:00 2"] }   // 2 people at lunch
+    "SAT": { "hours": "06:30-21:00", "needs": ["06:30-21:00 1 BAKERY", "11:00-15:00 2"] }
+      // always someone who can do the bakery, and 2 people at lunch
   },
   "employees": [
     { "id": "nina", "name": "Nina K.", "skills": ["CLOSE"], "coreStaff": true, "minHoursPerWeek": 12,
@@ -118,7 +120,7 @@ person's availability, and only inside an availability window that is at least t
    manager removed from a day is not planned on that day again.
 
 **Coverage** (what the store needs): every block needs at least the number of people from *Store hours & coverage*
-(base number plus busy times); the first block needs someone with the opening skill, the last someone with the
+(base number plus busy times), and someone with the right skill when a busy time asks for one (e.g. the bakery); the first block needs someone with the opening skill, the last someone with the
 closing skill. These are soft with a very high cost, so when a week is impossible the solver still delivers the best
 possible schedule and the gaps are reported in plain words instead of failing.
 
@@ -126,8 +128,10 @@ possible schedule and the gaps are reported in plain words instead of failing.
 
 | Term | Weight | Meaning |
 |---|---|---|
-| uncovered | 100 | people missing in a block, and missing opener / closer |
+| uncovered | 100 | people missing in a block, a missing skill (e.g. bakery), and missing opener / closer |
 | min-hours shortfall | 10 (settings) | minutes below a person's minimum hours |
+| short shift | 8 | minutes below the usual shift length (5 h) |
+| long shift | 2 | minutes above the usual shift length (7 h) |
 | fairness deviation | 2 (settings) | `|hours − fair share|`; fair share = demand spread evenly over everyone available |
 | more people than needed | 2 | avoids planning extra people |
 | preferred time | −1 (settings) | reward for minutes inside a slot marked preferred |

@@ -44,10 +44,41 @@ public final class CoverageCheck {
                 gaps.add(open);
             }
 
+            missingSkills(day, grid, dayShifts, employees, gaps);
             skillGap(day.openingSkill(), grid.first(), dayShifts, employees, Gap.Kind.NO_OPENER, day, gaps);
             skillGap(day.closingSkill(), grid.last(), dayShifts, employees, Gap.Kind.NO_CLOSER, day, gaps);
         }
         return gaps;
+    }
+
+    private static void missingSkills(DayPlan day, DayGrid grid, List<Shift> dayShifts,
+                                      Map<String, EmployeeData> employees, List<Gap> gaps) {
+        List<String> skills = grid.slots().stream().flatMap(s -> s.skills().stream()).distinct().sorted().toList();
+        for (String skill : skills) {
+            Gap open = null;
+            for (DayGrid.Slot slot : grid.slots()) {
+                boolean missing = slot.skills().contains(skill)
+                        && dayShifts.stream().anyMatch(s -> s.covers(slot.start(), slot.end()))
+                        && !present(skill, slot, dayShifts, employees);
+                if (missing) {
+                    open = new Gap(day.date(), open == null ? slot.start() : open.start(), slot.end(),
+                            Gap.Kind.MISSING_SKILL, 1, 0, skill);
+                } else if (open != null) {
+                    gaps.add(open);
+                    open = null;
+                }
+            }
+            if (open != null) {
+                gaps.add(open);
+            }
+        }
+    }
+
+    public static boolean present(String skill, DayGrid.Slot slot, List<Shift> dayShifts, Map<String, EmployeeData> employees) {
+        return dayShifts.stream()
+                .filter(s -> s.covers(slot.start(), slot.end()))
+                .map(s -> employees.get(s.employeeId()))
+                .anyMatch(e -> e != null && e.hasSkill(skill));
     }
 
     private static void skillGap(String skill, DayGrid.Slot slot, List<Shift> dayShifts, Map<String, EmployeeData> employees,
@@ -55,11 +86,7 @@ public final class CoverageCheck {
         if (skill == null || slot.needed() == 0) {
             return;
         }
-        boolean present = dayShifts.stream()
-                .filter(s -> s.covers(slot.start(), slot.end()))
-                .map(s -> employees.get(s.employeeId()))
-                .anyMatch(e -> e != null && e.hasSkill(skill));
-        if (!present) {
+        if (!present(skill, slot, dayShifts, employees)) {
             gaps.add(new Gap(day.date(), slot.start(), slot.end(), kind, 1, 0, skill));
         }
     }

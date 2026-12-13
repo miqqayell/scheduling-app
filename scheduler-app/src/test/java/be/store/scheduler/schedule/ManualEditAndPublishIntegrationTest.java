@@ -6,7 +6,11 @@ import be.store.scheduler.availability.AvailabilityService.Actor;
 import be.store.scheduler.availability.AvailabilitySlotRepository;
 import be.store.scheduler.employee.Employee;
 import be.store.scheduler.employee.Role;
+import be.store.scheduler.employee.Skill;
+import be.store.scheduler.employee.SkillRepository;
 import be.store.scheduler.mail.OutgoingMail;
+import be.store.scheduler.rules.CoverageRule;
+import be.store.scheduler.rules.CoverageRuleRepository;
 import be.store.scheduler.scheduling.GenerationService;
 import be.store.scheduler.scheduling.SolverRun;
 import be.store.scheduler.scheduling.SolverRunRepository;
@@ -23,6 +27,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -71,6 +76,10 @@ class ManualEditAndPublishIntegrationTest {
     SolverRunRepository runs;
     @Autowired
     ShiftAssignmentRepository assignments;
+    @Autowired
+    CoverageRuleRepository coverageRules;
+    @Autowired
+    SkillRepository skills;
 
     MockHttpSession admin;
 
@@ -304,5 +313,133 @@ class ManualEditAndPublishIntegrationTest {
         mvc.perform(post("/admin/weeks/{id}/publish", week.getId()).session(student.session()).with(csrf()))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/admin/weeks/{id}/days/2030-01-01", week.getId()).session(admin)).andExpect(status().isNotFound());
+    }
+
+    private MockHttpServletRequestBuilder arrange(ScheduleWeek week, Employee e, LocalDate date, Long shiftId, String start, String end) {
+        MockHttpServletRequestBuilder request = post("/admin/weeks/{id}/arrange", week.getId()).session(admin).with(csrf())
+                .param("employeeId", e.getId().toString()).param("date", date.toString()).param("start", start).param("end", end);
+        return shiftId == null ? request : request.param("shiftId", shiftId.toString());
+    }
+
+    @Test
+    void shiftsCanBeDraggedToAnotherDayOrPerson() throws Exception {
+        clock.setLocal(LocalDate.of(2027, 7, 27).atTime(9, 0));
+        LocalDate monday = LocalDate.of(2027, 8, 2);
+        LocalDate tuesday = monday.plusDays(1);
+        ScheduleWeek week = weekService.create(monday);
+        Employee anna = person("Anna", Set.of());
+        Employee bert = person("Bert", Set.of());
+        for (LocalDate day : List.of(monday, tuesday)) {
+            available(anna, day, OPEN, LocalTime.of(14, 0));
+            available(bert, day, LocalTime.of(8, 0), CLOSE);
+        }
+
+        mvc.perform(get("/admin/weeks/{id}/arrange", week.getId()).session(admin)
+                        .param("employeeId", anna.getId().toString()).param("date", monday.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(containsString("05:30–14:00"), containsString("Add shift"))));
+        mvc.perform(arrange(week, anna, monday, null, "05:30", "12:00"))
+                .andExpect(redirectedUrl("/admin/weeks/" + week.getId()));
+        Long shiftId = shiftsOf(week, anna).getFirst().getId();
+
+        mvc.perform(arrange(week, anna, tuesday, shiftId, "05:30", "12:00"))
+                .andExpect(flash().attribute("flashKey", "arrange.flash.MOVE"));
+        assertThat(shiftsOf(week, anna)).singleElement().satisfies(a -> {
+            assertThat(a.getDate()).isEqualTo(tuesday);
+            assertThat(a.isLocked()).isTrue();
+        });
+
+        mvc.perform(arrange(week, bert, tuesday, shiftId, "05:30", "12:00"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(containsString("This breaks a rule"), containsString("Save anyway"))));
+        assertThat(shiftsOf(week, bert)).isEmpty();
+        mvc.perform(arrange(week, bert, tuesday, shiftId, "08:00", "13:00"))
+                .andExpect(flash().attribute("flashKey", "arrange.flash.REPLACE"));
+        assertThat(shiftsOf(week, anna)).isEmpty();
+        assertThat(shiftsOf(week, bert)).singleElement()
+                .satisfies(a -> assertThat(a.getStartTime()).isEqualTo(LocalTime.of(8, 0)));
+
+        generation.generateNow(week.getId(), null);
+        assertThat(shiftsOf(week, anna)).as("moved away from Monday and replaced on Tuesday").isEmpty();
+        mvc.perform(get("/admin/log").param("week", monday.toString()).session(admin))
+                .andExpect(content().string(allOf(
+                        containsString("moved Anna T. from Mon 2 Aug, 05:30–12:00 to Tue 3 Aug, 05:30–12:00"),
+                        containsString("Bert T. replaces Anna T. on Tue 3 Aug, 08:00–13:00"))));
+    }
+
+    @Test
+    void aShiftCannotBeDraggedOntoADayThePersonAlreadyWorks() throws Exception {
+        clock.setLocal(LocalDate.of(2027, 7, 27).atTime(9, 0));
+        LocalDate monday = LocalDate.of(2027, 8, 9);
+        ScheduleWeek week = weekService.create(monday);
+        Employee carl = person("Carl", Set.of());
+        available(carl, monday, OPEN, CLOSE);
+        available(carl, monday.plusDays(1), OPEN, CLOSE);
+        edits.add(week.getId(), carl.getId(), monday, OPEN, LocalTime.of(11, 0), false);
+        edits.add(week.getId(), carl.getId(), monday.plusDays(1), OPEN, LocalTime.of(11, 0), false);
+        Long shiftId = shiftsOf(week, carl).getFirst().getId();
+
+        mvc.perform(arrange(week, carl, monday.plusDays(1), shiftId, "12:00", "17:00"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("This person already works that day")));
+        assertThat(shiftsOf(week, carl)).extracting(ShiftAssignment::getDate).containsExactly(monday, monday.plusDays(1));
+    }
+
+    @Test
+    void publishedShiftsAreInTheStudentCalendarUntilTheWeekIsUnpublished() throws Exception {
+        clock.setLocal(LocalDate.of(2027, 8, 10).atTime(9, 0));
+        LocalDate monday = LocalDate.of(2027, 8, 23);
+        ScheduleWeek week = weekService.create(monday);
+        LocalDate friday = monday.plusDays(4);
+        Employee finn = person("Finn", Set.of());
+        available(finn, friday, OPEN, CLOSE);
+        edits.add(week.getId(), finn.getId(), friday, LocalTime.of(9, 30), LocalTime.of(15, 0), false);
+        MockHttpSession session = Sessions.logIn(mvc, finn.getEmail(), TestUsers.PASSWORD);
+        MockHttpServletRequestBuilder calendar = get("/availability").param("month", "2027-08").session(session);
+
+        mvc.perform(calendar).andExpect(content().string(not(containsString("cal-shift"))));
+
+        mvc.perform(post("/admin/weeks/{id}/publish", week.getId()).session(admin).with(csrf()))
+                .andExpect(flash().attribute("flashKey", "publish.flash"));
+        mvc.perform(calendar).andExpect(content().string(allOf(
+                containsString("Your next shift"), containsString("Friday 27 August, 09:30–15:00"), containsString("cal-shift"))));
+
+        mvc.perform(post("/admin/weeks/{id}/unpublish", week.getId()).session(admin).with(csrf()))
+                .andExpect(flash().attribute("flashKey", "unpublish.flash"));
+        assertThat(weeks.findById(week.getId()).orElseThrow().getStatus()).isEqualTo(WeekStatus.DRAFT);
+        assertThat(waitForMails(finn, "is being changed")).hasSize(1);
+        mvc.perform(calendar).andExpect(content().string(not(containsString("cal-shift"))));
+
+        edits.publish(week.getId());
+        clock.setLocal(monday.atTime(8, 0));
+        mvc.perform(post("/admin/weeks/{id}/unpublish", week.getId()).session(Sessions.admin(mvc)).with(csrf()))
+                .andExpect(flash().attribute("flashKey", "unpublish.error.started"));
+    }
+
+    @Test
+    void aMissingBakeryPersonIsShownAsAGapAndAskedForOnTheDayPage() throws Exception {
+        clock.setLocal(LocalDate.of(2027, 8, 10).atTime(9, 0));
+        LocalDate monday = LocalDate.of(2027, 8, 30);
+        Skill bakery = skills.findByCode("BAKERY").orElseThrow();
+        CoverageRule rule = coverageRules.save(new CoverageRule(Set.of(DayOfWeek.MONDAY), LocalTime.of(8, 0), LocalTime.of(12, 0),
+                1, bakery, Instant.now(clock)));
+        try {
+            ScheduleWeek week = weekService.create(monday);
+            Employee till = person("Till", Set.of());
+            Employee baker = person("Baker", Set.of("BAKERY"));
+            available(till, monday, OPEN, LocalTime.of(14, 0));
+            available(baker, monday, OPEN, LocalTime.of(14, 0));
+            edits.add(week.getId(), till.getId(), monday, LocalTime.of(8, 0), LocalTime.of(13, 0), false);
+
+            mvc.perform(get("/admin/weeks/{id}", week.getId()).session(admin)).andExpect(status().isOk())
+                    .andExpect(content().string(allOf(containsString("08:00–12:00: nobody who can do Bakery"), containsString("cov-skill"))));
+            mvc.perform(get(dayUrl(week, monday)).session(admin)).andExpect(content().string(containsString("Baker")));
+
+            edits.add(week.getId(), baker.getId(), monday, LocalTime.of(8, 0), LocalTime.of(12, 0), false);
+            mvc.perform(get("/admin/weeks/{id}", week.getId()).session(admin))
+                    .andExpect(content().string(not(containsString("nobody who can do Bakery"))));
+        } finally {
+            coverageRules.delete(rule);
+        }
     }
 }

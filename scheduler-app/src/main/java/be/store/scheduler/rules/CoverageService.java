@@ -101,7 +101,8 @@ public class CoverageService {
     @Transactional
     public CoverageRule addRule(CoverageRuleForm form) {
         CoverageRule rule = new CoverageRule(Instant.now(clock));
-        rule.update(form.getDays(), form.getStartTime(), form.getEndTime(), form.getMinPeople(), Instant.now(clock));
+        rule.update(form.getDays(), form.getStartTime(), form.getEndTime(), form.getMinPeople(),
+                skill(form.getSkillId()), Instant.now(clock));
         rules.save(rule);
         audit.record(AuditAction.COVERAGE_RULE_ADDED, target(rule), null, snapshot(rule));
         return rule;
@@ -111,7 +112,8 @@ public class CoverageService {
     public void updateRule(Long id, CoverageRuleForm form) {
         CoverageRule rule = find(id);
         Map<String, Object> before = snapshot(rule);
-        rule.update(form.getDays(), form.getStartTime(), form.getEndTime(), form.getMinPeople(), Instant.now(clock));
+        rule.update(form.getDays(), form.getStartTime(), form.getEndTime(), form.getMinPeople(),
+                skill(form.getSkillId()), Instant.now(clock));
         Map<String, Object> after = snapshot(rule);
         if (!before.equals(after)) {
             audit.record(AuditAction.COVERAGE_RULE_UPDATED, target(rule), before, after);
@@ -130,6 +132,15 @@ public class CoverageService {
         if (form.getMinShiftHours() != null && form.getMaxShiftHours() != null
                 && form.getMinShiftHours().compareTo(form.getMaxShiftHours()) > 0) {
             errors.rejectValue("maxShiftHours", "validation.shiftLength.maxBelowMin");
+        } else if (form.getMinShiftHours() != null && form.getMaxShiftHours() != null
+                && form.getUsualMinShiftHours() != null && form.getUsualMaxShiftHours() != null) {
+            if (form.getUsualMinShiftHours().compareTo(form.getMinShiftHours()) < 0
+                    || form.getUsualMinShiftHours().compareTo(form.getUsualMaxShiftHours()) > 0) {
+                errors.rejectValue("usualMinShiftHours", "validation.shiftLength.usual");
+            }
+            if (form.getUsualMaxShiftHours().compareTo(form.getMaxShiftHours()) > 0) {
+                errors.rejectValue("usualMaxShiftHours", "validation.shiftLength.usual");
+            }
         }
         if (form.getSlotMinutes() != null && !SLOT_SIZES.contains(form.getSlotMinutes())) {
             errors.rejectValue("slotMinutes", "validation.slotMinutes");
@@ -141,6 +152,7 @@ public class CoverageService {
         StoreSettings s = settings.current();
         Map<String, Object> before = shiftRulesSnapshot(s);
         s.updateShiftRules(Hours.toMinutes(form.getMinShiftHours()), Hours.toMinutes(form.getMaxShiftHours()),
+                Hours.toMinutes(form.getUsualMinShiftHours()), Hours.toMinutes(form.getUsualMaxShiftHours()),
                 form.getSlotMinutes(), form.getBaseMinPeople(), skill(form.getOpeningSkillId()),
                 skill(form.getClosingSkillId()), Instant.now(clock));
         Map<String, Object> after = shiftRulesSnapshot(s);
@@ -163,6 +175,8 @@ public class CoverageService {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("minShiftMinutes", s.getMinShiftMinutes());
         state.put("maxShiftMinutes", s.getMaxShiftMinutes());
+        state.put("usualMinShiftMinutes", s.getUsualMinShiftMinutes());
+        state.put("usualMaxShiftMinutes", s.getUsualMaxShiftMinutes());
         state.put("slotMinutes", s.getSlotMinutes());
         state.put("baseMinPeople", s.getBaseMinPeople());
         state.put("openingSkill", s.getOpeningSkill() == null ? "none" : s.getOpeningSkill().getCode());
@@ -172,7 +186,8 @@ public class CoverageService {
 
     private static Target target(CoverageRule rule) {
         return new Target("COVERAGE_RULE", String.valueOf(rule.getId()),
-                rule.getStartTime() + "–" + rule.getEndTime() + " ≥ " + rule.getMinPeople());
+                rule.getStartTime() + "–" + rule.getEndTime() + " ≥ " + rule.getMinPeople()
+                + (rule.getSkill() == null ? "" : ", " + rule.getSkill().getLabel()));
     }
 
     private static Map<String, Object> snapshot(CoverageRule rule) {
@@ -181,6 +196,7 @@ public class CoverageService {
         state.put("start", rule.getStartTime().toString());
         state.put("end", rule.getEndTime().toString());
         state.put("minPeople", rule.getMinPeople());
+        state.put("skill", rule.getSkill() == null ? "none" : rule.getSkill().getLabel());
         return state;
     }
 

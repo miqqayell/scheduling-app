@@ -1,6 +1,7 @@
 package be.store.scheduler.web;
 
 import be.store.scheduler.auth.CurrentUser;
+import be.store.scheduler.availability.AvailabilityReminderService;
 import be.store.scheduler.common.BusinessRuleException;
 import be.store.scheduler.schedule.MyShiftsService;
 import be.store.scheduler.schedule.ShiftRequestService;
@@ -21,8 +22,11 @@ public class StudentController {
 
     private final MyShiftsService myShifts;
     private final ShiftRequestService requests;
+    private final AvailabilityReminderService reminders;
 
-    public StudentController(MyShiftsService myShifts, ShiftRequestService requests) {
+    public StudentController(MyShiftsService myShifts, ShiftRequestService requests,
+                             AvailabilityReminderService reminders) {
+        this.reminders = reminders;
         this.myShifts = myShifts;
         this.requests = requests;
     }
@@ -38,6 +42,7 @@ public class StudentController {
     @GetMapping("/notifications")
     public String notifications(@AuthenticationPrincipal CurrentUser user, Model model) {
         model.addAttribute("requests", requests.forEmployee(user.id()));
+        model.addAttribute("reminders", reminders.openFor(user.id()));
         return "student/notifications";
     }
 

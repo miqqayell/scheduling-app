@@ -24,7 +24,7 @@ public final class DayGrid {
                 end = day.closesAt();
             }
             int minutes = (int) Duration.between(start, end).toMinutes();
-            list.add(new Slot(index++, start, end, minutes, day.neededAt(start, end)));
+            list.add(new Slot(index++, start, end, minutes, day.neededAt(start, end), day.skillsNeededAt(start, end)));
             start = end;
         }
         this.slots = List.copyOf(list);
@@ -58,6 +58,6 @@ public final class DayGrid {
         return slots.stream().mapToInt(s -> s.needed() * s.minutes()).sum();
     }
 
-    public record Slot(int index, LocalTime start, LocalTime end, int minutes, int needed) {
+    public record Slot(int index, LocalTime start, LocalTime end, int minutes, int needed, List<String> skills) {
     }
 }

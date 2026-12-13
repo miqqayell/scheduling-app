@@ -6,6 +6,7 @@ import be.store.scheduler.audit.AuditService.Target;
 import be.store.scheduler.availability.AvailabilityViews.DayView;
 import be.store.scheduler.availability.AvailabilityViews.MatrixRow;
 import be.store.scheduler.availability.AvailabilityViews.MonthView;
+import be.store.scheduler.availability.AvailabilityViews.ShiftView;
 import be.store.scheduler.availability.AvailabilityViews.SlotView;
 import be.store.scheduler.availability.AvailabilityViews.WeekMatrix;
 import be.store.scheduler.availability.AvailabilityViews.WeekView;
@@ -20,6 +21,8 @@ import be.store.scheduler.rules.StoreSettingsRepository;
 import be.store.scheduler.schedule.DayHours;
 import be.store.scheduler.schedule.ScheduleWeek;
 import be.store.scheduler.schedule.ScheduleWeekRepository;
+import be.store.scheduler.schedule.ShiftAssignment;
+import be.store.scheduler.schedule.ShiftAssignmentRepository;
 import be.store.scheduler.schedule.StoreCalendar;
 import be.store.scheduler.schedule.WeekStatus;
 import be.store.scheduler.schedule.Weeks;
@@ -48,6 +51,7 @@ public class AvailabilityService {
     private final AvailabilitySlotRepository slots;
     private final AvailabilityWeekRepository weekStates;
     private final ScheduleWeekRepository scheduleWeeks;
+    private final ShiftAssignmentRepository assignments;
     private final EmployeeRepository employees;
     private final StoreSettingsRepository settings;
     private final StoreCalendar calendar;
@@ -55,11 +59,13 @@ public class AvailabilityService {
     private final Clock clock;
 
     public AvailabilityService(AvailabilitySlotRepository slots, AvailabilityWeekRepository weekStates,
-                               ScheduleWeekRepository scheduleWeeks, EmployeeRepository employees,
+                               ScheduleWeekRepository scheduleWeeks, ShiftAssignmentRepository assignments,
+                               EmployeeRepository employees,
                                StoreSettingsRepository settings, StoreCalendar calendar, AuditService audit, Clock clock) {
         this.slots = slots;
         this.weekStates = weekStates;
         this.scheduleWeeks = scheduleWeeks;
+        this.assignments = assignments;
         this.employees = employees;
         this.settings = settings;
         this.calendar = calendar;
@@ -181,6 +187,15 @@ public class AvailabilityService {
             }
         }
         return Optional.empty();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ShiftView> nextShift(Long employeeId) {
+        LocalDate today = today();
+        LocalTime now = LocalTime.now(clock);
+        return assignments.findPublished(employeeId, today, horizonEnd()).stream()
+                .filter(a -> a.getDate().isAfter(today) || a.getEndTime().isAfter(now))
+                .findFirst().map(AvailabilityService::shiftView);
     }
 
     @Transactional
@@ -313,6 +328,8 @@ public class AvailabilityService {
                 .stream().collect(Collectors.groupingBy(AvailabilitySlot::getDate, LinkedHashMap::new, Collectors.toList()));
         Map<LocalDate, AvailabilityWeek> states = new HashMap<>();
         weekStates.findForEmployee(employeeId, from, to).forEach(w -> states.put(w.getWeekStart(), w));
+        Map<LocalDate, ShiftView> shifts = new HashMap<>();
+        assignments.findPublished(employeeId, from, to).forEach(a -> shifts.put(a.getDate(), shiftView(a)));
         Actor actor = new Actor(null, asManager);
         LocalDate today = today();
 
@@ -329,7 +346,7 @@ public class AvailabilityService {
                 boolean editable = isEditable(date, actor);
                 anyEditable |= editable;
                 days.add(new DayView(date, month == null || YearMonth.from(date).equals(month), dayHours, views,
-                        editable, date.isBefore(today), date.equals(today)));
+                        shifts.get(date), editable, date.isBefore(today), date.equals(today)));
             }
             AvailabilityWeek state = states.get(monday);
             result.add(new WeekView(monday, Weeks.isoWeek(monday), deadline.atZone(Weeks.ZONE),
@@ -407,6 +424,10 @@ public class AvailabilityService {
                 : fromOpening ? SlotView.Kind.UNTIL
                 : SlotView.Kind.RANGE;
         return new SlotView(slot.getId(), slot.getStartTime(), slot.getEndTime(), slot.isPreferred(), kind);
+    }
+
+    private static ShiftView shiftView(ShiftAssignment a) {
+        return new ShiftView(a.getDate(), a.getStartTime(), a.getEndTime(), a.isChangedAfterPublish());
     }
 
     private static boolean has(Employee e, Skill skill) {

@@ -2,6 +2,7 @@ package be.store.scheduler.scheduling.solver;
 
 import be.store.scheduler.scheduling.io.WeekFiles;
 import be.store.scheduler.scheduling.model.DayOff;
+import be.store.scheduler.scheduling.model.DayPlan;
 import be.store.scheduler.scheduling.model.Diagnostic;
 import be.store.scheduler.scheduling.model.EmployeeData;
 import be.store.scheduler.scheduling.model.Gap;
@@ -29,6 +30,7 @@ import static be.store.scheduler.scheduling.TestData.dayWithoutSkills;
 import static be.store.scheduler.scheduling.TestData.input;
 import static be.store.scheduler.scheduling.TestData.notSubmitted;
 import static be.store.scheduler.scheduling.TestData.person;
+import static be.store.scheduler.scheduling.TestData.preferred;
 import static be.store.scheduler.scheduling.TestData.shift;
 import static be.store.scheduler.scheduling.TestData.slot;
 import static be.store.scheduler.scheduling.TestData.t;
@@ -61,6 +63,66 @@ class CpSatScheduleGeneratorTest {
         assertThat(result.gaps()).isEmpty();
         assertThat(result.shifts()).extracting(Shift::employeeId).doesNotContain("ruben", "sofie");
         assertThat(result.shifts()).allSatisfy(s -> assertThat(s.minutes()).isBetween(180, 510));
+    }
+
+    private static DayPlan bakeryDay(int index, int people) {
+        return new DayPlan(MONDAY.plusDays(index), t("08:00"), t("18:00"), List.of(
+                new DayPlan.CoverageNeed(t("08:00"), t("18:00"), 1),
+                new DayPlan.CoverageNeed(t("08:00"), t("13:00"), people, "BAKERY")), null, null);
+    }
+
+    @Test
+    void someoneWithTheNeededSkillIsThereDuringThoseTimes() {
+        SchedulingInput input = input(List.of(bakeryDay(0, 2)), List.of(
+                person("till1", Set.of(), List.of(preferred(0, "08:00", "18:00"))),
+                person("till2", Set.of(), List.of(preferred(0, "08:00", "18:00"))),
+                person("baker", Set.of("BAKERY"), List.of(slot(0, "08:00", "18:00")))));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.gaps()).isEmpty();
+        assertThat(result.shifts()).anySatisfy(s -> {
+            assertThat(s.employeeId()).isEqualTo("baker");
+            assertThat(s.covers(t("08:00"), t("13:00"))).isTrue();
+        });
+        assertThat(result.shifts().stream().filter(s -> s.covers(t("08:00"), t("13:00")))).hasSizeGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void aMissingSkillIsReportedAsOneGap() {
+        SchedulingInput input = input(List.of(bakeryDay(0, 1)), List.of(
+                person("till", Set.of(), List.of(slot(0, "08:00", "13:00"))),
+                person("late", Set.of(), List.of(slot(0, "13:00", "18:00")))));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.gaps()).singleElement().satisfies(g -> {
+            assertThat(g.kind()).isEqualTo(Gap.Kind.MISSING_SKILL);
+            assertThat(g.start()).isEqualTo(t("08:00"));
+            assertThat(g.end()).isEqualTo(t("13:00"));
+        });
+        assertThat(result.diagnostics()).anyMatch(d -> d.message().contains("08:00–13:00: nobody who can do"));
+    }
+
+    @Test
+    void shiftsAreUsuallyFiveToSevenHours() throws Exception {
+        SchedulingInput input = new WeekFiles().load(Path.of("sample-data/week-51.json"));
+        ScheduleResult result = solveValid(input.withSettings(input.settings().withTimeLimitSeconds(8)));
+
+        long usual = result.shifts().stream().filter(s -> s.minutes() >= 300 && s.minutes() <= 420).count();
+        assertThat(usual * 100 / result.shifts().size()).as("percent of shifts between 5 and 7 hours").isGreaterThanOrEqualTo(70);
+    }
+
+    @Test
+    void aShortShiftIsStillUsedWhenNothingElseCoversTheGap() {
+        SchedulingInput input = input(List.of(dayWithoutSkills(0, "09:00", "18:00", 1)), List.of(
+                person("main", Set.of(), List.of(slot(0, "09:00", "15:00"))),
+                person("evening", Set.of(), List.of(slot(0, "15:00", "18:00")))));
+
+        ScheduleResult result = solveValid(input);
+
+        assertThat(result.gaps()).isEmpty();
+        assertThat(result.shifts()).contains(shift("evening", 0, "15:00", "18:00"));
     }
 
     @Test
@@ -251,7 +313,7 @@ class CpSatScheduleGeneratorTest {
 
         IntSummaryStatistics stats = people.stream().mapToInt(p -> minutes(result).getOrDefault(p.id(), 0)).summaryStatistics();
         assertThat(result.gaps()).isEmpty();
-        assertThat(stats.getMax() - stats.getMin()).as("spread in minutes").isLessThanOrEqualTo(4 * 60);
+        assertThat(stats.getMax() - stats.getMin()).as("spread in minutes, at most one usual shift").isLessThanOrEqualTo(5 * 60);
     }
 
     @Test

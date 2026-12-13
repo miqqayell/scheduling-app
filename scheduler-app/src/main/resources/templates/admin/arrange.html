@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<div th:fragment="sheet" class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="arrange-title">
+        <div class="sheet-head">
+            <strong id="arrange-title" th:text="${view.name()}">Lena Maes</strong>
+            <button type="button" class="btn btn-link p-0" data-close-sheet th:text="#{action.close}">Close</button>
+        </div>
+        <div class="mb-2" th:switch="${view.mode().name()}">
+            <span th:case="'MOVE'"
+                  th:text="#{arrange.MOVE(${#temporals.format(view.fromDate(), 'EEEE d MMM')}, ${#temporals.format(view.date(), 'EEEE d MMM')})}">From Monday to Tuesday</span>
+            <span th:case="'REPLACE'"
+                  th:text="#{arrange.REPLACE(${view.replacedName()}, ${#temporals.format(view.date(), 'EEEE d MMM')})}">Instead of Nina</span>
+            <span th:case="*" th:text="${#temporals.format(view.date(), 'EEEE d MMM')}">Tuesday 15 Dec</span>
+        </div>
+
+        <div class="sheet-current small">
+            <div th:if="${!view.availability().isEmpty()}">
+                <span th:text="#{day.available}">Available</span>
+                <span class="fw-semibold" th:each="r,i : ${view.availability()}"
+                      th:text="|${#temporals.format(r.start(), 'HH:mm')}–${#temporals.format(r.end(), 'HH:mm')}${i.last ? '' : ','}|">05:30–14:00</span>
+            </div>
+            <div th:if="${view.availability().isEmpty()}" class="text-danger-emphasis"
+                 th:text="${view.submitted()} ? #{availability.notAvailable} : #{day.notFilledIn}">Not available</div>
+            <div th:text="#{arrange.hours(${@hours.format(view.plannedElsewhere())}, ${@hours.format(view.cap())})}">Other shifts this week: 6 h of 20 h</div>
+        </div>
+
+        <div th:if="${view.alreadyWorks()}" class="alert alert-warning py-2 small mb-0" th:text="#{edit.error.sameDay}"></div>
+
+        <th:block th:unless="${view.alreadyWorks()}">
+            <div th:if="${error != null}" class="alert alert-danger py-2 small" role="alert" th:text="#{${error}}"></div>
+            <div th:if="${!warnings.isEmpty()}" class="alert alert-warning py-2 small" role="alert">
+                <strong th:text="#{day.pending.title}">This breaks a rule. Nothing is saved yet.</strong>
+                <ul class="mb-0 mt-1"><li th:each="w : ${warnings}" th:text="${w}"></li></ul>
+            </div>
+            <form method="post" th:attr="hx-post=@{/admin/weeks/{id}/arrange(id=${view.week().id})}" hx-target="body" hx-swap="innerHTML">
+                <input type="hidden" name="employeeId" th:value="${view.employeeId()}">
+                <input type="hidden" name="date" th:value="${view.date()}">
+                <input type="hidden" name="shiftId" th:if="${view.shiftId() != null}" th:value="${view.shiftId()}">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small" for="arrange-start" th:text="#{availability.from}">From</label>
+                        <select class="form-select" id="arrange-start" name="start">
+                            <option th:each="t : ${view.starts()}" th:value="${#temporals.format(t, 'HH:mm')}"
+                                    th:text="${#temporals.format(t, 'HH:mm')}" th:selected="${t.equals(start)}">05:30</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small" for="arrange-end" th:text="#{availability.to}">To</label>
+                        <select class="form-select" id="arrange-end" name="end">
+                            <option th:each="t : ${view.ends()}" th:value="${#temporals.format(t, 'HH:mm')}"
+                                    th:text="${#temporals.format(t, 'HH:mm')}" th:selected="${t.equals(end)}">14:00</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="small text-body-secondary mt-2 mb-0" th:if="${view.week().published}" th:text="#{arrange.published}"></p>
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary flex-grow-1" th:text="#{'arrange.save.' + ${view.mode()}}">Add</button>
+                    <button type="submit" class="btn btn-warning" name="anyway" value="true" th:if="${!warnings.isEmpty()}"
+                            th:text="#{day.pending.anyway}">Save anyway</button>
+                </div>
+            </form>
+            <form th:if="${view.mode().name() == 'CHANGE'}" method="post" class="mt-2"
+                  th:attr="hx-post=@{/admin/weeks/{id}/arrange/{shift}/remove(id=${view.week().id},shift=${view.shiftId()})}"
+                  hx-target="body" hx-swap="innerHTML">
+                <button type="submit" class="btn btn-outline-danger w-100" th:text="#{arrange.remove}">Remove from this day</button>
+            </form>
+        </th:block>
+    </div>
+</div>
+</body>
+</html>

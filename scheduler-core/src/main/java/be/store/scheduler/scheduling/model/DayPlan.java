@@ -33,7 +33,17 @@ public record DayPlan(
         return needed;
     }
 
-    public record CoverageNeed(LocalTime start, LocalTime end, int minPeople) {
+    public List<String> skillsNeededAt(LocalTime start, LocalTime end) {
+        return needs.stream()
+                .filter(n -> n.skill() != null && n.start().isBefore(end) && start.isBefore(n.end()))
+                .map(CoverageNeed::skill).distinct().sorted().toList();
+    }
+
+    public record CoverageNeed(LocalTime start, LocalTime end, int minPeople, String skill) {
+
+        public CoverageNeed(LocalTime start, LocalTime end, int minPeople) {
+            this(start, end, minPeople, null);
+        }
 
         public CoverageNeed {
             if (!end.isAfter(start)) {

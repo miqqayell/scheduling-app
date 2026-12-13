@@ -94,6 +94,7 @@ public final class SchedulePrinter {
         String when = Labels.range(gap.start(), gap.end());
         return switch (gap.kind()) {
             case NOT_ENOUGH_PEOPLE -> when + ": needs " + Labels.people(gap.needed()) + ", planned " + gap.planned();
+            case MISSING_SKILL -> when + ": nobody who can do " + input.skillName(gap.skill());
             case NO_OPENER -> "nobody who can open (" + input.skillName(gap.skill()) + ") at " + Labels.time(gap.start());
             case NO_CLOSER -> "nobody who can close (" + input.skillName(gap.skill()) + ") at " + Labels.time(gap.end());
         };

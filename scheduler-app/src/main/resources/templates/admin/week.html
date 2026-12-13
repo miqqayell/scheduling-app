@@ -26,6 +26,10 @@
                 <button type="submit" class="btn btn-primary" th:disabled="${draft.running()}" th:text="#{publish.button}">Publish to staff</button>
             </form>
             </div>
+            <form th:if="${canUnpublish}" method="post" th:action="@{/admin/weeks/{id}/unpublish(id=${week.id})}"
+                  th:attr="hx-confirm=#{unpublish.confirm}">
+                <button type="submit" class="btn btn-outline-danger" th:text="#{unpublish.button}">Unpublish</button>
+            </form>
         </div>
 
         <div th:replace="~{fragments/layout :: flash}"></div>
@@ -38,7 +42,12 @@
         </th:block>
         <section th:replace="~{admin/week-draft :: draft}"></section>
 
-        <h2 class="h5 mt-4" th:text="#{week.availability.heading}">Availability this week</h2>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 mb-2">
+            <h2 class="h5 mb-0" th:text="#{week.availability.heading}">Availability this week</h2>
+            <th:block th:if="${!deadlinePassed and !week.published and !matrix.missing().isEmpty()}">
+                <div th:replace="~{admin/week-stats :: remind(${week.weekStart}, ${matrix.missing().size()}, ${reminded}, 'week')}"></div>
+            </th:block>
+        </div>
         <div th:replace="~{admin/week-stats :: tiles}"></div>
 
         <div class="panel mt-4 p-0 overflow-hidden">
@@ -121,5 +130,6 @@
         </div>
     </main>
 </div>
+<div id="sheet"></div>
 </body>
 </html>

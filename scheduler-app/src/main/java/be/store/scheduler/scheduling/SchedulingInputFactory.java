@@ -88,7 +88,8 @@ public class SchedulingInputFactory {
                 LocalTime start = rule.getStartTime().isBefore(h.opensAt()) ? h.opensAt() : rule.getStartTime();
                 LocalTime end = rule.getEndTime().isAfter(h.closesAt()) ? h.closesAt() : rule.getEndTime();
                 if (end.isAfter(start)) {
-                    needs.add(new DayPlan.CoverageNeed(start, end, rule.getMinPeople()));
+                    needs.add(new DayPlan.CoverageNeed(start, end, rule.getMinPeople(),
+                            rule.getSkill() == null ? null : rule.getSkill().getCode()));
                 }
             }
             days.add(new DayPlan(h.date(), h.opensAt(), h.closesAt(), needs, opening, closing));
@@ -126,9 +127,10 @@ public class SchedulingInputFactory {
         skills.findAll().forEach(k -> skillNames.put(k.getCode(), k.getLabel()));
 
         Settings solverSettings = new Settings(s.getSlotMinutes(), s.getMinShiftMinutes(), s.getMaxShiftMinutes(),
-                s.getDefaultMaxMinutesPerWeek(), s.getMaxMinutesPerDay(), s.getMinRestMinutes(), s.getMaxConsecutiveDays(),
+                s.getUsualMinShiftMinutes(), s.getUsualMaxShiftMinutes(), s.getDefaultMaxMinutesPerWeek(), s.getMaxMinutesPerDay(),
+                s.getMinRestMinutes(), s.getMaxConsecutiveDays(),
                 s.getSolverTimeLimitSeconds(), 0,
-                new Settings.Weights(100, 2, s.getWeightMinHoursShortfall(), s.getWeightFairnessDeviation(),
+                new Settings.Weights(100, 2, 8, 2, s.getWeightMinHoursShortfall(), s.getWeightFairnessDeviation(),
                         s.getWeightPreferredSlot()));
         Set<String> known = people.stream().map(EmployeeData::id).collect(Collectors.toSet());
         return new SchedulingInput(days, people, locked, daysOff.stream().filter(d -> known.contains(d.employeeId())).toList(),

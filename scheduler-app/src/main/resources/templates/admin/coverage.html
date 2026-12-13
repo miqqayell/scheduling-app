@@ -45,6 +45,9 @@
                         <div class="row g-3">
                             <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('minShiftHours', #{coverage.minShift}, '0.5', #{unit.hours})}"></div>
                             <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('maxShiftHours', #{coverage.maxShift}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('usualMinShiftHours', #{coverage.usualMin}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-sm-6" th:insert="~{admin/settings-fields :: number('usualMaxShiftHours', #{coverage.usualMax}, '0.5', #{unit.hours})}"></div>
+                            <div class="col-12 form-text mt-1" th:text="#{coverage.usual.hint}"></div>
                             <div class="col-sm-6">
                                 <label class="form-label" for="slotMinutes" th:text="#{coverage.slot}">Start times on</label>
                                 <select class="form-select" th:field="*{slotMinutes}">
@@ -81,7 +84,7 @@
                             <h2 class="h5" th:text="#{coverage.rules.title}">Busy times</h2>
                             <p class="small text-body-secondary" th:text="#{coverage.rules.hint(${settings.baseMinPeople})}"></p>
                         </div>
-                        <a class="btn btn-sm btn-outline-primary" th:href="@{/admin/coverage/rules/new}" th:text="#{coverage.rules.add}">+ Add</a>
+                        <a class="btn btn-sm btn-outline-primary text-nowrap" th:href="@{/admin/coverage/rules/new}" th:text="#{coverage.rules.add}">+ Add</a>
                     </div>
                     <div class="empty-state py-3" th:if="${rules.isEmpty()}" th:text="#{coverage.rules.empty}"></div>
                     <div class="template-card border-top pt-2" th:each="r : ${rules}">
@@ -91,6 +94,7 @@
                             <div class="small text-body-secondary">
                                 <span th:text="${r.daysLabel() == null} ? #{templates.everyDay} : ${r.daysLabel()}">Every day</span>
                                 · <span th:text="#{coverage.rules.atLeast(${r.minPeople()})}">at least 2 people</span>
+                                <span th:if="${r.skill() != null}" th:text="|· #{coverage.rules.oneCan(${r.skill()})}|">one can do: Bakery</span>
                             </div>
                         </div>
                         <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/coverage/rules/{id}(id=${r.id()})}"

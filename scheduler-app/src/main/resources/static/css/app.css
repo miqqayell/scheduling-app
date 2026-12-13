@@ -664,10 +664,26 @@ body {
     font-weight: 600;
 }
 
+.cal-shift {
+    display: block;
+    background: var(--app-accent);
+    color: #fff;
+    border-radius: .3rem;
+    font-size: .66rem;
+    line-height: 1.15;
+    padding: .15rem .2rem;
+    font-weight: 700;
+    word-break: break-word;
+}
+
+a.cal-day {
+    text-decoration: none;
+}
+
 .cal-slot {
     display: block;
-    background: #dcfce7;
-    color: #14532d;
+    background: #e5e7eb;
+    color: #374151;
     border-radius: .3rem;
     font-size: .66rem;
     line-height: 1.15;
@@ -677,7 +693,7 @@ body {
 }
 
 .cal-slot.preferred {
-    background: #bbf7d0;
+    background: #e5e7eb;
     box-shadow: inset 2px 0 0 #ca8a04;
 }
 
@@ -703,7 +719,8 @@ body {
         padding: .35rem;
     }
 
-    .cal-slot {
+    .cal-slot,
+    .cal-shift {
         font-size: .78rem;
     }
 }
@@ -767,7 +784,8 @@ body {
         font-size: .95rem;
     }
 
-    .student-page .cal-slot {
+    .student-page .cal-slot,
+    .student-page .cal-shift {
         font-size: .82rem;
         padding: .15rem .35rem;
     }
@@ -832,6 +850,10 @@ body {
 
 .cov-extra {
     background: #3b82f6;
+}
+
+.cov-skill {
+    background: #f59e0b;
 }
 
 .cov-missing {
@@ -1060,4 +1082,137 @@ a.gap-card {
 
 .log-table td {
     font-size: .9rem;
+}
+
+.next-shift {
+    display: flex;
+    flex-direction: column;
+    background: var(--app-accent-soft);
+    color: #1e3a8a;
+    border-radius: .75rem;
+    padding: .6rem .8rem;
+    margin-bottom: .75rem;
+    text-decoration: none;
+}
+
+.cal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin-top: .6rem;
+}
+
+.cal-legend i {
+    display: inline-block;
+    width: .8rem;
+    height: .8rem;
+    border-radius: .2rem;
+    vertical-align: -1px;
+    background: #e5e7eb;
+}
+
+.cal-legend .legend-shift {
+    background: var(--app-accent);
+}
+
+.cal-legend .legend-preferred {
+    box-shadow: inset 3px 0 0 #ca8a04;
+}
+
+.people-strip {
+    background: #fff;
+    border-radius: .9rem;
+    padding: .6rem .75rem;
+    margin-bottom: .6rem;
+}
+
+.people-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .4rem;
+}
+
+.person-chip {
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #fff;
+    padding: .2rem .7rem;
+    font-size: .85rem;
+    user-select: none;
+}
+
+[data-draggable] {
+    cursor: grab;
+}
+
+.person-chip:hover,
+.shift-card[data-draggable]:hover {
+    border-color: var(--app-accent);
+}
+
+.is-held {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 1px;
+}
+
+.drop-hint {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.drop-available .day-hours,
+.drop-none .day-hours,
+.drop-working .day-hours {
+    display: none;
+}
+
+.draft-day.drop-available {
+    background: #dcfce7;
+}
+
+.drop-available .drop-hint {
+    color: #166534;
+}
+
+.draft-day.drop-none,
+.draft-day.drop-working {
+    background: #e2e8f0;
+    opacity: .75;
+}
+
+.drop-none .drop-hint {
+    color: #991b1b;
+}
+
+.draft-day.drop-over,
+.shift-card.drop-over {
+    outline: 2px dashed var(--app-accent);
+    outline-offset: -2px;
+}
+
+@media (max-width: 767.98px) {
+    .cal-shift,
+    .cal-slot {
+        font-size: .62rem;
+        letter-spacing: -.03em;
+        padding-left: .12rem;
+        padding-right: .12rem;
+    }
+
+    .cal-shift > span {
+        display: block;
+    }
+
+    .cal-shift > .cal-dash {
+        display: none;
+    }
+}
+
+@media (min-width: 992px) {
+    .student-page .next-shift {
+        max-width: 640px;
+    }
 }

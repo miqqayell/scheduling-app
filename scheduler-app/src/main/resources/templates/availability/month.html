@@ -37,6 +37,11 @@
         </div>
     </div>
 
+    <a class="next-shift" th:if="${nextShift != null}" th:href="@{/my-shifts(week=${nextShift.date()})}">
+        <span class="small" th:text="#{calendar.nextShift}">Your next shift</span>
+        <strong th:text="|${#temporals.format(nextShift.date(), 'EEEE d MMMM')}, ${#temporals.format(nextShift.start(), 'HH:mm')}–${#temporals.format(nextShift.end(), 'HH:mm')}|">Wednesday 16 December, 16:00–21:00</strong>
+    </a>
+
     <nav class="month-nav" th:attr="aria-label=#{availability.month}">
         <a th:if="${view.hasPrevious()}" class="btn btn-sm btn-outline-secondary"
            th:href="@{${base}(month=${view.previous()})}" th:attr="aria-label=#{availability.previousMonth}">‹</a>
@@ -51,21 +56,39 @@
         <div class="cal-dow" th:each="d : ${view.weeks()[0].days()}" th:text="${#temporals.format(d.date(), 'EEE')}">Mon</div>
         <th:block th:each="w : ${view.weeks()}">
             <th:block th:each="d : ${w.days()}">
-                <button type="button" class="cal-day"
+                <a class="cal-day has-shift" th:if="${d.shift() != null and !d.editable() and ownCalendar}"
+                   th:href="@{/my-shifts(week=${w.monday()})}"
+                   th:classappend="${!d.inMonth()} ? 'other-month' : ((${d.past()} ? 'past ' : '') + (${d.today()} ? 'today' : ''))"
+                   th:attr="aria-label=|${#temporals.format(d.date(), 'EEEE d MMMM')}: ${#temporals.format(d.shift().start(), 'HH:mm')}–${#temporals.format(d.shift().end(), 'HH:mm')}|">
+                    <th:block th:insert="~{availability/month :: dayContent(${d})}"></th:block>
+                </a>
+                <button type="button" class="cal-day" th:unless="${d.shift() != null and !d.editable() and ownCalendar}"
                         th:classappend="${!d.inMonth()} ? 'other-month' : ((${d.past()} ? 'past ' : '') + (${d.today()} ? 'today ' : '') + (${!d.editable()} ? 'locked' : ''))"
                         th:disabled="${!d.editable()}"
                         th:attr="hx-get=@{|${base}/day/${d.date()}/sheet|(month=${monthParam})},aria-label=${#temporals.format(d.date(), 'EEEE d MMMM')}"
                         hx-target="#sheet" hx-swap="innerHTML">
-                    <span class="cal-date" th:text="${d.date().dayOfMonth}">14</span>
-                    <span th:each="s : ${d.slots()}" class="cal-slot" th:classappend="${s.preferred()} ? preferred"
-                          th:text="${#messages.msg('availability.slot.' + s.kind(), #temporals.format(s.start(), 'HH:mm'), #temporals.format(s.end(), 'HH:mm'))}">from 15:00</span>
-                    <span th:if="${d.hours().changed()}" class="cal-flag" th:title="${d.hours().note()}">!</span>
+                    <th:block th:insert="~{availability/month :: dayContent(${d})}"></th:block>
                 </button>
             </th:block>
         </th:block>
     </div>
+    <div class="cal-legend small text-body-secondary">
+        <span><i class="legend-shift"></i> <span th:text="#{calendar.legend.shift}">You work</span></span>
+        <span><i class="legend-available"></i> <span th:text="#{calendar.legend.available}">You said you can work</span></span>
+        <span><i class="legend-preferred"></i> <span th:text="#{availability.preferred}">Preferred time</span></span>
+    </div>
     <p class="small text-body-secondary mt-2" th:text="#{availability.intro}"></p>
 </div>
+
+<th:block th:fragment="dayContent(d)">
+    <span class="cal-date" th:text="${d.date().dayOfMonth}">14</span>
+    <span th:if="${d.shift() != null}" class="cal-shift"><span
+            th:text="${#temporals.format(d.shift().start(), 'HH:mm')}">16:00</span><span class="cal-dash">–</span><span
+            th:text="${#temporals.format(d.shift().end(), 'HH:mm')}">21:00</span></span>
+    <span th:each="s : ${d.slots()}" class="cal-slot" th:classappend="${s.preferred()} ? preferred"
+          th:text="${#messages.msg('availability.slot.' + s.kind(), #temporals.format(s.start(), 'HH:mm'), #temporals.format(s.end(), 'HH:mm'))}">from 15:00</span>
+    <span th:if="${d.hours().changed()}" class="cal-flag" th:title="${d.hours().note()}">!</span>
+</th:block>
 
 <th:block th:fragment="calendarResponse">
     <div th:replace="~{availability/month :: calendar}"></div>

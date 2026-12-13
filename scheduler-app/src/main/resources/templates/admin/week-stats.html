@@ -27,5 +27,14 @@
         </div>
     </div>
 </th:block>
+<div th:fragment="remind(monday, count, last, from)" class="d-flex align-items-center gap-2">
+    <span class="small text-body-secondary" th:if="${last != null}"
+          th:text="#{reminder.last(${#temporals.format(last, 'EEE d MMM, HH:mm')})}">Last asked Sun 13 Dec</span>
+    <form method="post" th:action="@{/admin/weeks/remind}" th:attr="hx-confirm=#{reminder.confirm(${count})}">
+        <input type="hidden" name="monday" th:value="${monday}">
+        <input type="hidden" name="from" th:value="${from}">
+        <button type="submit" class="btn btn-sm btn-outline-primary" th:text="#{reminder.button}">Ask for availability</button>
+    </form>
+</div>
 </body>
 </html>

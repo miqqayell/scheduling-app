@@ -33,6 +33,8 @@ public class AvailabilityWebHandler {
         YearMonth shown = month == null ? service.defaultMonth(employeeId) : month;
         model.addAttribute("view", service.month(employeeId, shown, manager));
         model.addAttribute("openWeek", manager ? null : service.nextOpenWeek(employeeId).orElse(null));
+        model.addAttribute("nextShift", manager ? null : service.nextShift(employeeId).orElse(null));
+        model.addAttribute("ownCalendar", !manager);
         model.addAttribute("base", base);
         model.addAttribute("monthParam", shown.toString());
     }

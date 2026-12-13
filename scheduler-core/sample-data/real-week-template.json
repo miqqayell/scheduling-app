@@ -17,51 +17,55 @@
     "OPEN": "Open the store",
     "CLOSE": "Close the store",
     "CASH_COUNT": "Count the cash",
-    "BAKERY": "Bakery for tomorrow"
+    "BAKERY": "Bakery"
   },
   "days": {
     "MON": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY"
       ]
     },
     "TUE": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "10:00-14:00 2"
       ]
     },
     "WED": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "15:00-21:00 2"
       ]
     },
     "THU": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "09:00-10:30 2"
       ]
     },
     "FRI": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "16:00-17:00 2"
       ]
     },
     "SAT": {
       "hours": "06:30-21:00",
       "needs": [
-        "06:30-21:00 1",
-        "11:00-15:00 2"
+        "06:30-21:00 1 BAKERY",
+        "08:00-15:00 2"
       ]
     },
     "SUN": {
       "hours": "06:30-21:00",
       "needs": [
-        "06:30-21:00 1",
-        "11:00-15:00 2"
+        "06:30-21:00 1 BAKERY",
+        "10:30-16:00 2"
       ]
     }
   },
@@ -72,7 +76,8 @@
       "skills": [
         "OPEN",
         "CLOSE",
-        "CASH_COUNT"
+        "CASH_COUNT",
+        "BAKERY"
       ],
       "availability": {
         "TUE": [

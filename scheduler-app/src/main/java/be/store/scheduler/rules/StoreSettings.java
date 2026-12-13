@@ -72,6 +72,12 @@ public class StoreSettings {
     @Column(name = "max_shift_minutes", nullable = false)
     private int maxShiftMinutes;
 
+    @Column(name = "usual_min_shift_minutes", nullable = false)
+    private int usualMinShiftMinutes;
+
+    @Column(name = "usual_max_shift_minutes", nullable = false)
+    private int usualMaxShiftMinutes;
+
     @Column(name = "slot_minutes", nullable = false)
     private int slotMinutes;
 
@@ -114,10 +120,13 @@ public class StoreSettings {
         updatedAt = now;
     }
 
-    public void updateShiftRules(int minShiftMinutes, int maxShiftMinutes, int slotMinutes, int baseMinPeople,
+    public void updateShiftRules(int minShiftMinutes, int maxShiftMinutes, int usualMinShiftMinutes,
+                                 int usualMaxShiftMinutes, int slotMinutes, int baseMinPeople,
                                  Skill openingSkill, Skill closingSkill, Instant now) {
         this.minShiftMinutes = minShiftMinutes;
         this.maxShiftMinutes = maxShiftMinutes;
+        this.usualMinShiftMinutes = usualMinShiftMinutes;
+        this.usualMaxShiftMinutes = usualMaxShiftMinutes;
         this.slotMinutes = slotMinutes;
         this.baseMinPeople = baseMinPeople;
         this.openingSkill = openingSkill;
@@ -131,6 +140,14 @@ public class StoreSettings {
 
     public int getMaxShiftMinutes() {
         return maxShiftMinutes;
+    }
+
+    public int getUsualMinShiftMinutes() {
+        return usualMinShiftMinutes;
+    }
+
+    public int getUsualMaxShiftMinutes() {
+        return usualMaxShiftMinutes;
     }
 
     public int getSlotMinutes() {

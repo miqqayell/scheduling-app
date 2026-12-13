@@ -129,6 +129,21 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                 int dayCap = Math.min(s.maxShiftMinutes(), s.maxMinutesPerDay());
                 model.addGreaterOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -s.minShiftMinutes()), 0);
                 model.addLessOrEqual(LinearExpr.newBuilder().add(minutesExpr).addTerm(worksDay, -dayCap), 0);
+                if (s.usualMinShiftMinutes() > s.minShiftMinutes()) {
+                    IntVar tooShort = model.newIntVar(0, s.usualMinShiftMinutes(), "short_" + i + "_" + j);
+                    model.addGreaterOrEqual(LinearExpr.newBuilder().add(tooShort).add(minutesExpr)
+                            .addTerm(worksDay, -s.usualMinShiftMinutes()), 0);
+                    objective.addTerm(tooShort, weights.shortShift());
+                }
+                if (s.usualMaxShiftMinutes() < dayCap) {
+                    IntVar tooLong = model.newIntVar(0, dayCap, "long_" + i + "_" + j);
+                    LinearExprBuilder longRule = LinearExpr.newBuilder().add(tooLong).addTerm(worksDay, s.usualMaxShiftMinutes());
+                    for (int t : vars) {
+                        longRule.addTerm(w[i][j][t], -grid.slots().get(t).minutes());
+                    }
+                    model.addGreaterOrEqual(longRule, 0);
+                    objective.addTerm(tooLong, weights.longShift());
+                }
             }
         }
 
@@ -158,8 +173,13 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
                     objective.addTerm(over, (long) weights.overstaffed() * slot.minutes());
                 }
             }
-            skillAtSlot(model, objective, employees, w, j, grid.first(), day.openingSkill(), weights);
-            skillAtSlot(model, objective, employees, w, j, grid.last(), day.closingSkill(), weights);
+            for (DayGrid.Slot slot : grid.slots()) {
+                for (String skill : slot.skills()) {
+                    skillAtSlot(model, objective, employees, w, j, slot, skill, (long) weights.uncovered() * slot.minutes());
+                }
+            }
+            skillAtSlot(model, objective, employees, w, j, grid.first(), day.openingSkill(), weights.uncovered() * 60L);
+            skillAtSlot(model, objective, employees, w, j, grid.last(), day.closingSkill(), weights.uncovered() * 60L);
         }
 
         Map<String, Integer> fairShare = FairShare.targets(input);
@@ -311,7 +331,7 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
     }
 
     private static void skillAtSlot(CpModel model, LinearExprBuilder objective, List<EmployeeData> employees,
-                                    BoolVar[][][] w, int j, DayGrid.Slot slot, String skill, Settings.Weights weights) {
+                                    BoolVar[][][] w, int j, DayGrid.Slot slot, String skill, long cost) {
         if (skill == null || slot.needed() == 0) {
             return;
         }
@@ -323,7 +343,7 @@ public final class CpSatScheduleGenerator implements ScheduleGenerator {
         }
         BoolVar missing = model.newBoolVar("missing_" + skill + "_" + j + "_" + slot.index());
         model.addGreaterOrEqual(skilled.add(missing), 1);
-        objective.addTerm(missing, (long) weights.uncovered() * 60);
+        objective.addTerm(missing, cost);
     }
 
     private static void addMaxConsecutiveDays(CpModel model, SchedulingInput input, String employeeId,

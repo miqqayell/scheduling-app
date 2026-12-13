@@ -44,6 +44,14 @@
                                 <div class="invalid-feedback" th:errors="*{minPeople}"></div>
                             </div>
                         </div>
+                        <div class="mt-3">
+                            <label class="form-label" for="skillId" th:text="#{coverage.rules.skill}">One of them can do</label>
+                            <select class="form-select" th:field="*{skillId}">
+                                <option value="" th:text="#{coverage.noSkill}">no special skill</option>
+                                <option th:each="s : ${skills}" th:value="${s.id}" th:text="${s.label}">Bakery</option>
+                            </select>
+                            <div class="form-text" th:text="#{coverage.rules.skill.hint}"></div>
+                        </div>
                         <div class="d-flex gap-2 mt-4">
                             <button type="submit" class="btn btn-primary" th:text="#{action.save}">Save</button>
                             <a class="btn btn-link" th:href="@{/admin/coverage}" th:text="#{action.cancel}">Cancel</a>

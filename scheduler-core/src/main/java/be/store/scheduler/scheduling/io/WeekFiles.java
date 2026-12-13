@@ -71,11 +71,13 @@ public final class WeekFiles {
                 List<DayPlan.CoverageNeed> needs = new ArrayList<>();
                 for (String need : day.needs() == null ? List.<String>of() : day.needs()) {
                     String[] parts = need.trim().split("\\s+");
-                    if (parts.length != 2) {
-                        throw new IllegalArgumentException(key + ": need '" + need + "' must look like '05:30-21:00 1'");
+                    if (parts.length < 2 || parts.length > 3) {
+                        throw new IllegalArgumentException(key + ": need '" + need
+                                + "' must look like '05:30-21:00 1' or '05:30-21:00 1 BAKERY'");
                     }
                     LocalTime[] r = range(parts[0], hours[0], hours[1], key + " need");
-                    needs.add(new DayPlan.CoverageNeed(r[0], r[1], Integer.parseInt(parts[1])));
+                    needs.add(new DayPlan.CoverageNeed(r[0], r[1], Integer.parseInt(parts[1]),
+                            parts.length == 3 ? parts[2] : null));
                 }
                 days.add(new DayPlan(date, hours[0], hours[1], needs, file.openingSkill(), file.closingSkill()));
             });
@@ -139,7 +141,8 @@ public final class WeekFiles {
         String closing = null;
         for (DayPlan d : input.days()) {
             List<String> needs = d.needs().stream()
-                    .map(n -> fmt(n.start()) + "-" + fmt(n.end()) + " " + n.minPeople()).toList();
+                    .map(n -> fmt(n.start()) + "-" + fmt(n.end()) + " " + n.minPeople()
+                            + (n.skill() == null ? "" : " " + n.skill())).toList();
             days.put(key(d.date()), new WeekFile.DayJson(fmt(d.opensAt()) + "-" + fmt(d.closesAt()), needs));
             opening = opening == null ? d.openingSkill() : opening;
             closing = closing == null ? d.closingSkill() : closing;
@@ -174,7 +177,8 @@ public final class WeekFiles {
         List<WeekFile.DayOffJson> daysOff = input.daysOff().stream()
                 .map(d -> new WeekFile.DayOffJson(d.employeeId(), key(d.date()))).toList();
         WeekFile.SettingsJson settings = new WeekFile.SettingsJson(s.slotMinutes(), hours(s.minShiftMinutes()),
-                hours(s.maxShiftMinutes()), hours(s.defaultMaxMinutesPerWeek()), hours(s.maxMinutesPerDay()),
+                hours(s.maxShiftMinutes()), hours(s.usualMinShiftMinutes()), hours(s.usualMaxShiftMinutes()),
+                hours(s.defaultMaxMinutesPerWeek()), hours(s.maxMinutesPerDay()),
                 hours(s.minRestMinutes()), s.maxConsecutiveDays(), s.solverTimeLimitSeconds());
         return new WeekFile(description, monday, settings, opening, closing,
                 input.skillNames().isEmpty() ? null : new java.util.TreeMap<>(input.skillNames()), days, employees,
@@ -190,6 +194,8 @@ public final class WeekFiles {
                 json.slotMinutes() != null ? json.slotMinutes() : d.slotMinutes(),
                 json.minShiftHours() != null ? minutes(json.minShiftHours()) : d.minShiftMinutes(),
                 json.maxShiftHours() != null ? minutes(json.maxShiftHours()) : d.maxShiftMinutes(),
+                json.usualMinShiftHours() != null ? minutes(json.usualMinShiftHours()) : d.usualMinShiftMinutes(),
+                json.usualMaxShiftHours() != null ? minutes(json.usualMaxShiftHours()) : d.usualMaxShiftMinutes(),
                 json.maxHoursPerWeek() != null ? minutes(json.maxHoursPerWeek()) : d.defaultMaxMinutesPerWeek(),
                 json.maxHoursPerDay() != null ? minutes(json.maxHoursPerDay()) : d.maxMinutesPerDay(),
                 json.minRestHours() != null ? minutes(json.minRestHours()) : d.minRestMinutes(),

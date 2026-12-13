@@ -71,7 +71,8 @@ public class ShiftAssignment {
         this.createdAt = createdAt;
     }
 
-    void changeTimes(LocalTime start, LocalTime end) {
+    void moveTo(LocalDate newDate, LocalTime start, LocalTime end) {
+        date = newDate;
         startTime = start;
         endTime = end;
         source = Source.MANUAL;
@@ -84,6 +85,10 @@ public class ShiftAssignment {
 
     void markChangedAfterPublish() {
         changedAfterPublish = true;
+    }
+
+    void clearChangedAfterPublish() {
+        changedAfterPublish = false;
     }
 
     public boolean isChangedAfterPublish() {

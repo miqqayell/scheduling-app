@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -29,6 +30,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -69,6 +71,79 @@ public class DayEditViewService {
     public record DayEditView(ScheduleWeek week, DayColumn day, LocalDate previous, LocalDate next, boolean running,
                               List<LocalTime> starts, List<LocalTime> ends, List<String> warnings, List<Option> options,
                               boolean past) {
+    }
+
+    public enum Mode { ADD, CHANGE, MOVE, REPLACE }
+
+    public record ArrangeView(ScheduleWeek week, Mode mode, Long employeeId, String name, LocalDate date, Long shiftId,
+                              String replacedName, LocalDate fromDate, LocalTime fromStart, LocalTime fromEnd,
+                              List<Ranges.Range> availability, boolean submitted, int plannedElsewhere, int cap,
+                              boolean alreadyWorks, LocalTime start, LocalTime end, List<LocalTime> starts,
+                              List<LocalTime> ends) {
+    }
+
+    @Transactional(readOnly = true)
+    public ArrangeView arrange(Long weekId, Long employeeId, LocalDate date, Long shiftId) {
+        ScheduleWeek week = weeks.findWithOverridesById(weekId)
+                .orElseThrow(() -> new NotFoundException("Week " + weekId + " not found"));
+        SchedulingInput input = inputFactory.build(week).withLocked(List.of());
+        DayPlan day = input.day(date).orElseThrow(() -> new NotFoundException("Date outside week"));
+        EmployeeData person = input.employeesById().get(String.valueOf(employeeId));
+        if (person == null) {
+            throw new NotFoundException("Employee " + employeeId + " not found");
+        }
+        List<ShiftAssignment> stored = assignments.findByWeekIdOrderByDateAscStartTimeAsc(weekId);
+        ShiftAssignment dragged = shiftId == null ? null : stored.stream().filter(a -> a.getId().equals(shiftId)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Shift " + shiftId + " not found"));
+        Mode mode = dragged == null ? Mode.ADD
+                : !dragged.getEmployeeId().equals(employeeId) ? Mode.REPLACE
+                : dragged.getDate().equals(date) ? Mode.CHANGE : Mode.MOVE;
+        if (mode == Mode.REPLACE && !dragged.getDate().equals(date)) {
+            throw new NotFoundException("Shift " + shiftId + " is on another day");
+        }
+
+        List<Shift> others = stored.stream().filter(a -> a != dragged).map(ScheduleEditService::shift).toList();
+        DayGrid grid = new DayGrid(day, input.settings().slotMinutes());
+        List<LocalTime> starts = grid.slots().stream().map(DayGrid.Slot::start).toList();
+        List<LocalTime> ends = grid.slots().stream().map(DayGrid.Slot::end).toList();
+        List<Ranges.Range> available = person.submitted() ? Ranges.merged(person, date) : List.of();
+        List<Gap> gaps = CoverageCheck.gaps(input, others).stream().filter(g -> g.date().equals(date)).toList();
+        Option option = option(input, day, grid, others, gaps, person, List.of(), false, null);
+
+        LocalTime start = option.suggestedStart();
+        LocalTime end = option.suggestedEnd();
+        if (dragged != null) {
+            LocalTime oldStart = dragged.getStartTime();
+            LocalTime oldEnd = dragged.getEndTime();
+            boolean fits = starts.contains(oldStart) && ends.contains(oldEnd);
+            if (mode == Mode.CHANGE || fits && (available.isEmpty() || start == null
+                    || available.stream().anyMatch(r -> r.contains(oldStart, oldEnd)))) {
+                start = oldStart;
+                end = oldEnd;
+            } else if (mode == Mode.MOVE) {
+                Optional<Ranges.Range> sameLength = keepLength(available, oldStart, dragged.minutes())
+                        .filter(r -> starts.contains(r.start()) && ends.contains(r.end()));
+                if (sameLength.isPresent()) {
+                    start = sameLength.get().start();
+                    end = sameLength.get().end();
+                }
+            }
+        }
+        EmployeeData replaced = mode == Mode.REPLACE
+                ? input.employeesById().get(String.valueOf(dragged.getEmployeeId())) : null;
+        return new ArrangeView(week, mode, employeeId, person.name(), date, shiftId, replaced == null ? null : replaced.name(),
+                dragged == null ? null : dragged.getDate(), dragged == null ? null : dragged.getStartTime(),
+                dragged == null ? null : dragged.getEndTime(), available, person.submitted(), option.planned(), option.cap(),
+                others.stream().anyMatch(s -> s.employeeId().equals(person.id()) && s.date().equals(date)),
+                start == null ? starts.getFirst() : start, end == null ? ends.getLast() : end, starts, ends);
+    }
+
+    static Optional<Ranges.Range> keepLength(List<Ranges.Range> available, LocalTime wantedStart, int minutes) {
+        return available.stream().filter(r -> r.minutes() >= minutes).map(r -> {
+            LocalTime latest = r.end().minusMinutes(minutes);
+            LocalTime start = wantedStart.isBefore(r.start()) ? r.start() : wantedStart.isAfter(latest) ? latest : wantedStart;
+            return new Ranges.Range(start, start.plusMinutes(minutes));
+        }).min(Comparator.comparing(r -> Math.abs(Duration.between(wantedStart, r.start()).toMinutes())));
     }
 
     @Transactional(readOnly = true)
@@ -127,7 +202,7 @@ public class DayEditViewService {
         Ranges.Range best = null;
         boolean bestFills = false;
         for (Ranges.Range candidate : candidates) {
-            Ranges.Range suggestion = suggest(grid, candidate, missing, s.minShiftMinutes(), longest);
+            Ranges.Range suggestion = suggest(grid, candidate, missing, s, longest);
             boolean fills = suggestion != null && missing.stream().anyMatch(m -> suggestion.contains(m.start(), m.end()));
             if (suggestion != null && (best == null || fills && !bestFills)) {
                 best = suggestion;
@@ -143,7 +218,7 @@ public class DayEditViewService {
             state = State.NOT_AVAILABLE;
         } else if (best == null) {
             state = State.NOT_AVAILABLE;
-            best = suggest(grid, new Ranges.Range(day.opensAt(), day.closesAt()), missing, s.minShiftMinutes(), longest);
+            best = suggest(grid, new Ranges.Range(day.opensAt(), day.closesAt()), missing, s, longest);
         } else {
             Shift shift = new Shift(e.id(), day.date(), best.start(), best.end());
             List<Shift> after = new ArrayList<>(shifts);
@@ -158,12 +233,15 @@ public class DayEditViewService {
     private static List<DayGrid.Slot> missing(DayGrid grid, List<Gap> gaps, EmployeeData e) {
         return grid.slots().stream().filter(slot -> gaps.stream().anyMatch(g -> switch (g.kind()) {
             case NOT_ENOUGH_PEOPLE -> !slot.start().isBefore(g.start()) && !slot.end().isAfter(g.end());
+            case MISSING_SKILL -> !slot.start().isBefore(g.start()) && !slot.end().isAfter(g.end()) && e.hasSkill(g.skill());
             case NO_OPENER -> slot.index() == grid.first().index() && e.hasSkill(g.skill());
             case NO_CLOSER -> slot.index() == grid.last().index() && e.hasSkill(g.skill());
         })).toList();
     }
 
-    static Ranges.Range suggest(DayGrid grid, Ranges.Range range, List<DayGrid.Slot> missing, int minMinutes, int maxMinutes) {
+    private static Ranges.Range suggest(DayGrid grid, Ranges.Range range, List<DayGrid.Slot> missing, Settings settings,
+                                        int longest) {
+        int minMinutes = Math.min(settings.usualMinShiftMinutes(), longest);
         List<DayGrid.Slot> inside = grid.slots().stream().filter(s -> range.contains(s.start(), s.end())).toList();
         if (inside.isEmpty()) {
             return null;
@@ -186,6 +264,7 @@ public class DayEditViewService {
                 from--;
             }
         }
+        int maxMinutes = wanted.isEmpty() ? Math.min(settings.usualMaxShiftMinutes(), longest) : longest;
         boolean endsAtClosing = !wanted.isEmpty() && wanted.contains(to) && to == grid.last().index() && from != wanted.getFirst();
         while (minutes(grid, from, to) > maxMinutes) {
             if (from == to) {

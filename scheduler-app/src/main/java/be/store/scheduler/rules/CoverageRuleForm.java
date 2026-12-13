@@ -29,12 +29,15 @@ public class CoverageRuleForm {
     @Max(value = 20, message = "{validation.staff.range}")
     private Integer minPeople = 2;
 
+    private Long skillId;
+
     public static CoverageRuleForm of(CoverageRule rule) {
         CoverageRuleForm form = new CoverageRuleForm();
         form.days = EnumSet.copyOf(rule.getDays());
         form.startTime = rule.getStartTime();
         form.endTime = rule.getEndTime();
         form.minPeople = rule.getMinPeople();
+        form.skillId = rule.getSkill() == null ? null : rule.getSkill().getId();
         return form;
     }
 
@@ -60,6 +63,14 @@ public class CoverageRuleForm {
 
     public void setEndTime(LocalTime endTime) {
         this.endTime = endTime;
+    }
+
+    public Long getSkillId() {
+        return skillId;
+    }
+
+    public void setSkillId(Long skillId) {
+        this.skillId = skillId;
     }
 
     public Integer getMinPeople() {

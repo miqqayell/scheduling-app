@@ -17,51 +17,55 @@
     "OPEN": "Open the store",
     "CLOSE": "Close the store",
     "CASH_COUNT": "Count the cash",
-    "BAKERY": "Bakery for tomorrow"
+    "BAKERY": "Bakery"
   },
   "days": {
     "MON": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY"
       ]
     },
     "TUE": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "10:00-14:00 2"
       ]
     },
     "WED": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "15:00-21:00 2"
       ]
     },
     "THU": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "09:00-10:30 2"
       ]
     },
     "FRI": {
       "hours": "05:30-21:00",
       "needs": [
-        "05:30-21:00 1"
+        "05:30-21:00 1 BAKERY",
+        "16:00-17:00 2"
       ]
     },
     "SAT": {
       "hours": "06:30-21:00",
       "needs": [
-        "06:30-21:00 1",
-        "11:00-15:00 2"
+        "06:30-21:00 1 BAKERY",
+        "08:00-15:00 2"
       ]
     },
     "SUN": {
       "hours": "06:30-21:00",
       "needs": [
-        "06:30-21:00 1",
-        "11:00-15:00 2"
+        "06:30-21:00 1 BAKERY",
+        "10:30-16:00 2"
       ]
     }
   },
@@ -72,7 +76,8 @@
       "skills": [
         "OPEN",
         "CLOSE",
-        "CASH_COUNT"
+        "CASH_COUNT",
+        "BAKERY"
       ],
       "coreStaff": true,
       "minHoursPerWeek": 12,
@@ -122,7 +127,8 @@
       "name": "Sofia Petrova",
       "skills": [
         "OPEN",
-        "CASH_COUNT"
+        "CASH_COUNT",
+        "BAKERY"
       ],
       "coreStaff": true,
       "minHoursPerWeek": 12,
@@ -145,7 +151,8 @@
       "id": "bram",
       "name": "Bram Peeters",
       "skills": [
-        "OPEN"
+        "OPEN",
+        "BAKERY"
       ],
       "availability": {
         "TUE": [
@@ -164,7 +171,8 @@
       "name": "Nina Kowalski",
       "skills": [
         "CLOSE",
-        "CASH_COUNT"
+        "CASH_COUNT",
+        "BAKERY"
       ],
       "availability": {
         "MON": [
@@ -257,7 +265,9 @@
     {
       "id": "lucas",
       "name": "Lucas Novak",
-      "skills": [],
+      "skills": [
+        "BAKERY"
+      ],
       "availability": {
         "MON": [
           "11:00-16:00*"
@@ -293,7 +303,8 @@
       "id": "ilias",
       "name": "Ilias Aziz",
       "skills": [
-        "CLOSE"
+        "CLOSE",
+        "BAKERY"
       ],
       "availability": {
         "MON": [
@@ -314,7 +325,8 @@
       "id": "ruben",
       "name": "Ruben Hermans",
       "skills": [
-        "OPEN"
+        "OPEN",
+        "BAKERY"
       ],
       "active": false,
       "availability": {

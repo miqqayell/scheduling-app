@@ -56,10 +56,38 @@ public final class PreChecker {
                 out.add(shortage(day, rangeStart, rangeEnd, rangeNeeded, rangeAvailable));
             }
 
+            for (String skill : grid.slots().stream().flatMap(s -> s.skills().stream()).distinct().sorted().toList()) {
+                missingSkill(input, day, grid, skill, out);
+            }
             skillCheck(input, day, grid.first(), day.openingSkill(), "NO_OPENER_AVAILABLE", "open", out);
             skillCheck(input, day, grid.last(), day.closingSkill(), "NO_CLOSER_AVAILABLE", "close", out);
         }
         return out;
+    }
+
+    private static void missingSkill(SchedulingInput input, DayPlan day, DayGrid grid, String skill, List<Diagnostic> out) {
+        LocalTime start = null;
+        LocalTime end = null;
+        for (DayGrid.Slot slot : grid.slots()) {
+            boolean missing = slot.skills().contains(skill)
+                    && availableCount(input, day, slot.start(), slot.end(), null) > 0
+                    && availableCount(input, day, slot.start(), slot.end(), skill) == 0;
+            if (missing) {
+                start = start == null ? slot.start() : start;
+                end = slot.end();
+            } else if (start != null) {
+                out.add(noSkill(input, day, start, end, skill));
+                start = null;
+            }
+        }
+        if (start != null) {
+            out.add(noSkill(input, day, start, end, skill));
+        }
+    }
+
+    private static Diagnostic noSkill(SchedulingInput input, DayPlan day, LocalTime start, LocalTime end, String skill) {
+        return Diagnostic.error("NO_SKILL_AVAILABLE", day.date(), Labels.day(day.date()) + " " + Labels.range(start, end)
+                + ": nobody who can do " + input.skillName(skill) + " is available.");
     }
 
     static int availableCount(SchedulingInput input, DayPlan day, LocalTime from, LocalTime to, String skill) {

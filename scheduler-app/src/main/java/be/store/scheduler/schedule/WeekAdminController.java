@@ -1,5 +1,6 @@
 package be.store.scheduler.schedule;
 
+import be.store.scheduler.availability.AvailabilityReminderService;
 import be.store.scheduler.availability.AvailabilityService;
 import be.store.scheduler.common.BusinessRuleException;
 import be.store.scheduler.rules.SettingsService;
@@ -47,11 +48,14 @@ public class WeekAdminController {
     private final GenerationService generation;
     private final ScheduleViewService scheduleViews;
     private final ScheduleEditService edits;
+    private final AvailabilityReminderService reminders;
 
     public WeekAdminController(ScheduleWeekService weekService, ScheduleWeekRepository weeks,
                                AvailabilityService availabilityService, StoreCalendar calendar,
                                SettingsService settingsService, Clock clock, GenerationService generation,
-                               ScheduleViewService scheduleViews, ScheduleEditService edits) {
+                               ScheduleViewService scheduleViews, ScheduleEditService edits,
+                               AvailabilityReminderService reminders) {
+        this.reminders = reminders;
         this.edits = edits;
         this.generation = generation;
         this.scheduleViews = scheduleViews;
@@ -64,7 +68,7 @@ public class WeekAdminController {
     }
 
     public record WeekRow(LocalDate monday, int isoWeek, ZonedDateTime deadline, boolean deadlinePassed,
-                          ScheduleWeek week, int submitted, int expected) {
+                          ScheduleWeek week, int submitted, int expected, ZonedDateTime reminded) {
     }
 
     @GetMapping
@@ -81,7 +85,7 @@ public class WeekAdminController {
             Instant deadline = calendar.deadlineFor(monday);
             rows.add(new WeekRow(monday, Weeks.isoWeek(monday), deadline.atZone(Weeks.ZONE),
                     !Instant.now(clock).isBefore(deadline), existing.get(monday), matrix.submittedCount(),
-                    matrix.expectedCount()));
+                    matrix.expectedCount(), reminders.lastSent(monday).orElse(null)));
         }
         model.addAttribute("rows", rows);
         return "admin/weeks";
@@ -109,6 +113,8 @@ public class WeekAdminController {
         model.addAttribute("matrix", availabilityService.matrix(week.getWeekStart()));
         model.addAttribute("deadline", week.getAvailabilityDeadline().atZone(Weeks.ZONE));
         model.addAttribute("deadlinePassed", week.isDeadlinePassed(Instant.now(clock)));
+        model.addAttribute("reminded", reminders.lastSent(week.getWeekStart()).orElse(null));
+        model.addAttribute("canUnpublish", week.isPublished() && LocalDate.now(clock).isBefore(week.getWeekStart()));
         return "admin/week";
     }
 
@@ -130,6 +136,31 @@ public class WeekAdminController {
             Flash.error(redirect, e.messageKey());
         }
         return "redirect:/admin/weeks/" + id;
+    }
+
+    @PostMapping("/{id}/unpublish")
+    public String unpublish(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            Flash.success(redirect, "unpublish.flash", edits.unpublish(id));
+        } catch (BusinessRuleException e) {
+            Flash.error(redirect, e.messageKey());
+        }
+        return "redirect:/admin/weeks/" + id;
+    }
+
+    @PostMapping("/remind")
+    public String remind(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate monday,
+                         @RequestParam(defaultValue = "weeks") String from, RedirectAttributes redirect) {
+        try {
+            Flash.success(redirect, "reminder.flash", reminders.remindMissing(monday));
+        } catch (BusinessRuleException e) {
+            Flash.error(redirect, e.messageKey());
+        }
+        return switch (from) {
+            case "overview" -> "redirect:/admin";
+            case "week" -> weeks.findByWeekStart(monday).map(w -> "redirect:/admin/weeks/" + w.getId()).orElse("redirect:/admin/weeks");
+            default -> "redirect:/admin/weeks";
+        };
     }
 
     @GetMapping("/{id}/run-status")

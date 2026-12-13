@@ -79,6 +79,11 @@ public class ScheduleWeek {
         publishedAt = now;
     }
 
+    public void unpublish() {
+        status = WeekStatus.DRAFT;
+        publishedAt = null;
+    }
+
     public boolean isPublished() {
         return status == WeekStatus.PUBLISHED;
     }

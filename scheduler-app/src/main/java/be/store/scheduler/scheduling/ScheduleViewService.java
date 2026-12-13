@@ -51,10 +51,10 @@ public class ScheduleViewService {
                        boolean changed, int minutes) {
     }
 
-    public record Cell(LocalTime start, LocalTime end, int needed, int planned) {
+    public record Cell(LocalTime start, LocalTime end, int needed, int planned, List<String> missingSkills) {
 
         public String state() {
-            return planned < needed ? "missing" : planned > needed ? "extra" : "ok";
+            return planned < needed ? "missing" : !missingSkills.isEmpty() ? "skill" : planned > needed ? "extra" : "ok";
         }
     }
 
@@ -62,7 +62,10 @@ public class ScheduleViewService {
                             List<String> gaps) {
     }
 
-    public record PersonRow(String name, List<Skill> skills, boolean core, int planned, int available, int cap,
+    public record DayFit(LocalDate date, String state, List<Ranges.Range> times, boolean allDay) {
+    }
+
+    public record PersonRow(Long employeeId, List<DayFit> fits, String name, List<Skill> skills, boolean core, int planned, int available, int cap,
                             Integer min, int preferredUsed, int shifts) {
 
         public boolean belowMin() {
@@ -73,13 +76,17 @@ public class ScheduleViewService {
     public record Note(String severity, String message) {
     }
 
-    public record Rules(int slotMinutes, int minShift, int maxShift, int maxWeek, int maxDay, int minRest,
-                        int maxDaysInRow, String openingSkill, String closingSkill) {
+    public record Rules(int slotMinutes, int minShift, int maxShift, int usualMin, int usualMax, int maxWeek, int maxDay, int minRest,
+                        int maxDaysInRow, String openingSkill, String closingSkill, List<String> neededSkills) {
     }
 
     public record DraftView(Optional<SolverRun> run, boolean running, boolean hasShifts, List<DayColumn> days,
                             List<PersonRow> people, List<String> gaps, List<Note> notes, List<String> violations,
                             int plannedMinutes, int neededMinutes, Rules rules) {
+
+        public List<PersonRow> peopleByName() {
+            return people.stream().sorted(Comparator.comparing(PersonRow::name)).toList();
+        }
 
         public boolean fullyCovered() {
             return hasShifts && gaps.isEmpty();
@@ -115,11 +122,14 @@ public class ScheduleViewService {
                 cards.add(new Card(a.getId(), a.getEmployeeId(), name, a.getStartTime(), a.getEndTime(), own, preferred, a.isLocked(), a.isChangedAfterPublish(), a.minutes()));
             }
             cards.sort(Comparator.comparing(Card::start).thenComparing(Card::end));
+            List<Shift> dayShifts = shifts.stream().filter(x -> x.date().equals(day.date())).toList();
             List<Cell> cells = new ArrayList<>();
             for (DayGrid.Slot slot : grid.slots()) {
                 int planned = (int) shifts.stream()
                         .filter(x -> x.date().equals(day.date()) && x.covers(slot.start(), slot.end())).count();
-                cells.add(new Cell(slot.start(), slot.end(), slot.needed(), planned));
+                cells.add(new Cell(slot.start(), slot.end(), slot.needed(), planned,
+                        slot.skills().stream().filter(k -> !CoverageCheck.present(k, slot, dayShifts, people))
+                                .map(input::skillName).toList()));
             }
             List<String> dayGaps = gaps.stream().filter(g -> g.date().equals(day.date()))
                     .map(g -> SchedulePrinter.describe(input, g)).toList();
@@ -135,7 +145,7 @@ public class ScheduleViewService {
             int available = e.submitted() ? input.days().stream()
                     .mapToInt(d -> Ranges.usable(e, d, s.minShiftMinutes()).stream().mapToInt(Ranges.Range::minutes).sum())
                     .sum() : 0;
-            rows.add(new PersonRow(e.name(), skillsOf(e, skillByCode), e.coreStaff(), planned, available,
+            rows.add(new PersonRow(Long.valueOf(e.id()), input.days().stream().map(d -> fit(e, d, own)).toList(), e.name(), skillsOf(e, skillByCode), e.coreStaff(), planned, available,
                     e.weeklyCapMinutes(s), e.minMinutesPerWeek(), preferredUsed, own.size()));
         }
         rows.sort(Comparator.comparing(PersonRow::planned).reversed().thenComparing(PersonRow::name));
@@ -145,14 +155,26 @@ public class ScheduleViewService {
         int needed = input.days().stream().mapToInt(d -> new DayGrid(d, s.slotMinutes()).neededMinutes()).sum();
         String opening = input.days().isEmpty() ? null : input.days().getFirst().openingSkill();
         String closing = input.days().isEmpty() ? null : input.days().getFirst().closingSkill();
-        Rules rules = new Rules(s.slotMinutes(), s.minShiftMinutes(), s.maxShiftMinutes(), s.defaultMaxMinutesPerWeek(),
+        Rules rules = new Rules(s.slotMinutes(), s.minShiftMinutes(), s.maxShiftMinutes(), s.usualMinShiftMinutes(),
+                s.usualMaxShiftMinutes(), s.defaultMaxMinutesPerWeek(),
                 s.maxMinutesPerDay(), s.minRestMinutes(), s.maxConsecutiveDays(), input.skillName(opening),
-                input.skillName(closing));
+                input.skillName(closing), input.days().stream().flatMap(d -> d.needs().stream())
+                .map(DayPlan.CoverageNeed::skill).filter(java.util.Objects::nonNull).distinct().map(input::skillName).toList());
         List<String> gapMessages = gaps.stream()
                 .map(g -> be.store.scheduler.scheduling.time.Labels.day(g.date()) + " " + SchedulePrinter.describe(input, g))
                 .toList();
         return new DraftView(run, run.map(SolverRun::isRunning).orElse(false), !shifts.isEmpty(), days, rows,
                 gapMessages, notes, violations, shifts.stream().mapToInt(Shift::minutes).sum(), needed, rules);
+    }
+
+    private static DayFit fit(EmployeeData e, DayPlan day, List<Shift> own) {
+        Optional<Shift> shift = own.stream().filter(x -> x.date().equals(day.date())).findFirst();
+        if (shift.isPresent()) {
+            return new DayFit(day.date(), "working", List.of(new Ranges.Range(shift.get().start(), shift.get().end())), false);
+        }
+        List<Ranges.Range> times = e.submitted() ? Ranges.merged(e, day.date()) : List.of();
+        return new DayFit(day.date(), times.isEmpty() ? "none" : "available", times,
+                times.stream().anyMatch(r -> r.contains(day.opensAt(), day.closesAt())));
     }
 
     private List<Note> notes(String diagnosticsJson) {

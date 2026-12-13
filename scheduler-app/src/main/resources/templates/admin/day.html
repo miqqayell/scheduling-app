@@ -45,7 +45,7 @@
         <div class="panel">
             <div class="coverage-strip coverage-strip-large" th:attr="aria-label=#{draft.coverage}">
                 <span th:each="c : ${view.day().cells()}" th:class="|cov cov-${c.state()}|"
-                      th:title="|${#temporals.format(c.start(), 'HH:mm')}–${#temporals.format(c.end(), 'HH:mm')}: ${c.planned()} / ${c.needed()}|"></span>
+                      th:title="|${#temporals.format(c.start(), 'HH:mm')}–${#temporals.format(c.end(), 'HH:mm')}: ${c.planned()} / ${c.needed()}${c.missingSkills().isEmpty() ? '' : ' · ' + #messages.msg('draft.cell.noSkill', #strings.listJoin(c.missingSkills(), ', '))}|"></span>
             </div>
             <div class="d-flex justify-content-between small text-body-secondary">
                 <span th:text="${#temporals.format(view.day().opensAt(), 'HH:mm')}">05:30</span>

@@ -22,7 +22,8 @@ public record WeekFile(
         List<DayOffJson> daysOff) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record SettingsJson(Integer slotMinutes, Double minShiftHours, Double maxShiftHours, Double maxHoursPerWeek,
+    public record SettingsJson(Integer slotMinutes, Double minShiftHours, Double maxShiftHours,
+                               Double usualMinShiftHours, Double usualMaxShiftHours, Double maxHoursPerWeek,
                                Double maxHoursPerDay, Double minRestHours, Integer maxConsecutiveDays,
                                Integer timeLimitSeconds) {
     }

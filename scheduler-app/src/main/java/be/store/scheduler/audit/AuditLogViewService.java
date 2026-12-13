@@ -86,7 +86,9 @@ public class AuditLogViewService {
                 number(main.get("shifts")),
                 number(main.get("gaps")),
                 number(main.get("notified")),
-                Objects.toString(main.get("change"), "")
+                Objects.toString(main.get("change"), ""),
+                day(before.get("date"), locale),
+                Objects.toString(before.get("employee"), "")
         };
         List<String> details = new ArrayList<>();
         if (main.get("warnings") instanceof List<?> warnings) {

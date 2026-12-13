@@ -67,11 +67,9 @@ public class ScheduleEditService {
         ScheduleWeek week = lockForEdit(weekId);
         SchedulingInput input = inputFactory.build(week).withLocked(List.of());
         List<Shift> before = shifts(weekId);
-        if (before.stream().anyMatch(s -> s.employeeId().equals(String.valueOf(employeeId)) && s.date().equals(date))) {
-            throw new BusinessRuleException("edit.error.sameDay");
-        }
-        requireOnGrid(input, date, start, end);
         Shift shift = new Shift(String.valueOf(employeeId), date, start, end);
+        requireFreeDay(before, shift);
+        requireOnGrid(input, date, start, end);
         List<Shift> after = new ArrayList<>(before);
         after.add(shift);
         List<String> warnings = check(input, before, after, shift);
@@ -96,34 +94,86 @@ public class ScheduleEditService {
     public EditResult change(Long weekId, Long shiftId, LocalTime start, LocalTime end, boolean anyway) {
         ScheduleWeek week = lockForEdit(weekId);
         ShiftAssignment assignment = find(weekId, shiftId);
-        LocalTime oldStart = assignment.getStartTime();
-        LocalTime oldEnd = assignment.getEndTime();
-        if (oldStart.equals(start) && oldEnd.equals(end)) {
+        return move(week, assignment, assignment.getDate(), start, end, anyway);
+    }
+
+    @Transactional
+    public EditResult move(Long weekId, Long shiftId, LocalDate date, LocalTime start, LocalTime end, boolean anyway) {
+        ScheduleWeek week = lockForEdit(weekId);
+        return move(week, find(weekId, shiftId), date, start, end, anyway);
+    }
+
+    private EditResult move(ScheduleWeek week, ShiftAssignment assignment, LocalDate date, LocalTime start, LocalTime end,
+                            boolean anyway) {
+        Shift old = shift(assignment);
+        Shift moved = new Shift(old.employeeId(), date, start, end);
+        if (old.equals(moved)) {
             return new EditResult(true, List.of());
         }
-        LocalDate date = assignment.getDate();
         SchedulingInput input = inputFactory.build(week).withLocked(List.of());
         requireOnGrid(input, date, start, end);
-        Shift old = shift(assignment);
-        Shift changed = new Shift(old.employeeId(), date, start, end);
-        List<Shift> before = shifts(weekId);
+        List<Shift> before = shifts(week.getId());
         List<Shift> after = new ArrayList<>(before);
         after.remove(old);
-        after.add(changed);
-        List<String> warnings = check(input, before, after, changed);
+        requireFreeDay(after, moved);
+        after.add(moved);
+        List<String> warnings = check(input, before, after, moved);
         if (!warnings.isEmpty() && !anyway) {
             return new EditResult(false, warnings);
         }
 
-        assignment.changeTimes(start, end);
+        boolean otherDay = !old.date().equals(date);
+        assignment.moveTo(date, start, end);
         Employee employee = employee(assignment.getEmployeeId());
+        if (otherDay) {
+            rememberRemoval(week, employee, old.date());
+            removals.undo(week.getId(), employee.getId(), date);
+        }
         if (week.isPublished()) {
             assignment.markChangedAfterPublish();
-            mails.changed(employee, week, "mail.changed.moved", ScheduleMails.shift(date, oldStart, oldEnd),
+            mails.changed(employee, week, "mail.changed.moved", ScheduleMails.shift(old.date(), old.start(), old.end()),
                     ScheduleMails.shift(date, start, end));
         }
-        audit.record(AuditAction.SHIFT_CHANGED, target(week), state(week, employee, date, oldStart, oldEnd, List.of()),
+        audit.record(otherDay ? AuditAction.SHIFT_MOVED : AuditAction.SHIFT_CHANGED, target(week),
+                state(week, employee, old.date(), old.start(), old.end(), List.of()),
                 state(week, employee, date, start, end, warnings));
+        return new EditResult(true, warnings);
+    }
+
+    @Transactional
+    public EditResult replace(Long weekId, Long shiftId, Long employeeId, LocalTime start, LocalTime end, boolean anyway) {
+        ScheduleWeek week = lockForEdit(weekId);
+        ShiftAssignment assignment = find(weekId, shiftId);
+        Shift old = shift(assignment);
+        Shift taken = new Shift(String.valueOf(employeeId), old.date(), start, end);
+        SchedulingInput input = inputFactory.build(week).withLocked(List.of());
+        requireOnGrid(input, old.date(), start, end);
+        List<Shift> before = shifts(weekId);
+        List<Shift> after = new ArrayList<>(before);
+        after.remove(old);
+        requireFreeDay(after, taken);
+        after.add(taken);
+        List<String> warnings = check(input, before, after, taken);
+        if (!warnings.isEmpty() && !anyway) {
+            return new EditResult(false, warnings);
+        }
+
+        Employee leaves = employee(assignment.getEmployeeId());
+        Employee takesOver = employee(employeeId);
+        assignments.delete(assignment);
+        rememberRemoval(week, leaves, old.date());
+        ShiftAssignment saved = new ShiftAssignment(weekId, employeeId, old.date(), start, end,
+                ShiftAssignment.Source.MANUAL, true, null, Instant.now(clock));
+        if (week.isPublished()) {
+            saved.markChangedAfterPublish();
+            mails.changed(leaves, week, "mail.changed.removed", ScheduleMails.shift(old.date(), old.start(), old.end()));
+            mails.changed(takesOver, week, "mail.changed.added", ScheduleMails.shift(old.date(), start, end));
+        }
+        assignments.save(saved);
+        removals.undo(weekId, employeeId, old.date());
+        audit.record(AuditAction.SHIFT_REPLACED, target(week),
+                state(week, leaves, old.date(), old.start(), old.end(), List.of()),
+                state(week, takesOver, old.date(), start, end, warnings));
         return new EditResult(true, warnings);
     }
 
@@ -134,9 +184,7 @@ public class ScheduleEditService {
         Employee employee = employee(assignment.getEmployeeId());
         LocalDate date = assignment.getDate();
         assignments.delete(assignment);
-        if (!removals.existsByWeekIdAndEmployeeIdAndDate(weekId, employee.getId(), date)) {
-            removals.save(new ShiftRemoval(weekId, employee.getId(), date, Instant.now(clock)));
-        }
+        rememberRemoval(week, employee, date);
         if (week.isPublished()) {
             mails.changed(employee, week, "mail.changed.removed",
                     ScheduleMails.shift(date, assignment.getStartTime(), assignment.getEndTime()));
@@ -197,6 +245,37 @@ public class ScheduleEditService {
         after.put("notified", notified);
         audit.record(AuditAction.SCHEDULE_PUBLISHED, target(week), null, after);
         return notified;
+    }
+
+    @Transactional
+    public int unpublish(Long weekId) {
+        ScheduleWeek week = lockForEdit(weekId);
+        if (!week.isPublished()) {
+            throw new BusinessRuleException("unpublish.error.notPublished");
+        }
+        if (!LocalDate.now(clock).isBefore(week.getWeekStart())) {
+            throw new BusinessRuleException("unpublish.error.started");
+        }
+        week.unpublish();
+        List<ShiftAssignment> planned = assignments.findByWeekIdOrderByDateAscStartTimeAsc(weekId);
+        planned.forEach(ShiftAssignment::clearChangedAfterPublish);
+        List<Employee> people = employees.findAllById(planned.stream().map(ShiftAssignment::getEmployeeId).distinct().toList())
+                .stream().filter(Employee::isActive).toList();
+        people.forEach(e -> mails.unpublished(e, week));
+        audit.record(AuditAction.SCHEDULE_UNPUBLISHED, target(week), null, Map.of("notified", people.size()));
+        return people.size();
+    }
+
+    private void rememberRemoval(ScheduleWeek week, Employee employee, LocalDate date) {
+        if (!removals.existsByWeekIdAndEmployeeIdAndDate(week.getId(), employee.getId(), date)) {
+            removals.save(new ShiftRemoval(week.getId(), employee.getId(), date, Instant.now(clock)));
+        }
+    }
+
+    private static void requireFreeDay(List<Shift> others, Shift shift) {
+        if (others.stream().anyMatch(s -> s.employeeId().equals(shift.employeeId()) && s.date().equals(shift.date()))) {
+            throw new BusinessRuleException("edit.error.sameDay");
+        }
     }
 
     private List<String> check(SchedulingInput input, List<Shift> before, List<Shift> after, Shift shift) {

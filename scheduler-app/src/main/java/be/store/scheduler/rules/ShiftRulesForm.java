@@ -22,6 +22,12 @@ public class ShiftRulesForm {
     private BigDecimal maxShiftHours;
 
     @NotNull(message = "{validation.required}")
+    private BigDecimal usualMinShiftHours;
+
+    @NotNull(message = "{validation.required}")
+    private BigDecimal usualMaxShiftHours;
+
+    @NotNull(message = "{validation.required}")
     private Integer slotMinutes;
 
     @NotNull(message = "{validation.required}")
@@ -37,6 +43,8 @@ public class ShiftRulesForm {
         ShiftRulesForm f = new ShiftRulesForm();
         f.minShiftHours = Hours.fromMinutes(s.getMinShiftMinutes());
         f.maxShiftHours = Hours.fromMinutes(s.getMaxShiftMinutes());
+        f.usualMinShiftHours = Hours.fromMinutes(s.getUsualMinShiftMinutes());
+        f.usualMaxShiftHours = Hours.fromMinutes(s.getUsualMaxShiftMinutes());
         f.slotMinutes = s.getSlotMinutes();
         f.baseMinPeople = s.getBaseMinPeople();
         f.openingSkillId = s.getOpeningSkill() == null ? null : s.getOpeningSkill().getId();
@@ -58,6 +66,22 @@ public class ShiftRulesForm {
 
     public void setMaxShiftHours(BigDecimal maxShiftHours) {
         this.maxShiftHours = maxShiftHours;
+    }
+
+    public BigDecimal getUsualMinShiftHours() {
+        return usualMinShiftHours;
+    }
+
+    public void setUsualMinShiftHours(BigDecimal usualMinShiftHours) {
+        this.usualMinShiftHours = usualMinShiftHours;
+    }
+
+    public BigDecimal getUsualMaxShiftHours() {
+        return usualMaxShiftHours;
+    }
+
+    public void setUsualMaxShiftHours(BigDecimal usualMaxShiftHours) {
+        this.usualMaxShiftHours = usualMaxShiftHours;
     }
 
     public Integer getSlotMinutes() {

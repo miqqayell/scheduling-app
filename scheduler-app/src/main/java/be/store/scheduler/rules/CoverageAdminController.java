@@ -1,6 +1,7 @@
 package be.store.scheduler.rules;
 
 import be.store.scheduler.common.DaysOfWeek;
+import be.store.scheduler.employee.Skill;
 import be.store.scheduler.employee.SkillService;
 import org.springframework.context.i18n.LocaleContextHolder;
 import be.store.scheduler.web.Flash;
@@ -17,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.List;
 
 @Controller
 @RequestMapping("/admin/coverage")
@@ -31,6 +33,11 @@ public class CoverageAdminController {
         this.coverageService = coverageService;
         this.settingsService = settingsService;
         this.skillService = skillService;
+    }
+
+    @ModelAttribute("skills")
+    public List<Skill> skills() {
+        return skillService.all();
     }
 
     @ModelAttribute("weekDays")
@@ -118,16 +125,16 @@ public class CoverageAdminController {
         return "redirect:/admin/coverage";
     }
 
-    public record RuleView(Long id, LocalTime start, LocalTime end, String daysLabel, int minPeople) {
+    public record RuleView(Long id, LocalTime start, LocalTime end, String daysLabel, int minPeople, String skill) {
     }
 
     private String render(Model model) {
         model.addAttribute("rules", coverageService.rules().stream()
                 .map(r -> new RuleView(r.getId(), r.getStartTime(), r.getEndTime(),
-                        DaysOfWeek.label(r.getDays(), LocaleContextHolder.getLocale()), r.getMinPeople()))
+                        DaysOfWeek.label(r.getDays(), LocaleContextHolder.getLocale()), r.getMinPeople(),
+                        r.getSkill() == null ? null : r.getSkill().getLabel()))
                 .toList());
         model.addAttribute("settings", settingsService.current());
-        model.addAttribute("skills", skillService.all());
         return "admin/coverage";
     }
 }

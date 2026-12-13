@@ -15,6 +15,13 @@ public interface ShiftAssignmentRepository extends JpaRepository<ShiftAssignment
 
     List<ShiftAssignment> findByEmployeeIdAndDateBetweenOrderByDateAscStartTimeAsc(Long employeeId, LocalDate from, LocalDate to);
 
+    @Query("""
+            select a from ShiftAssignment a, ScheduleWeek w
+            where w.id = a.weekId and w.status = be.store.scheduler.schedule.WeekStatus.PUBLISHED
+              and a.employeeId = :employeeId and a.date between :from and :to
+            order by a.date, a.startTime""")
+    List<ShiftAssignment> findPublished(Long employeeId, LocalDate from, LocalDate to);
+
     @Modifying
     @Query("delete from ShiftAssignment a where a.weekId = :weekId and a.locked = false")
     int deleteUnlocked(Long weekId);

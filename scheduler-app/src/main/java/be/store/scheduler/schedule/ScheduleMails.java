@@ -15,6 +15,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +50,21 @@ public class ScheduleMails {
         shifts.forEach(s -> lines.append("- ").append(shift(s.getDate(), s.getStartTime(), s.getEndTime())).append('\n'));
         send(employee, text("mail.published.subject", isoWeek),
                 text("mail.published.body", employee.getFirstName(), isoWeek, lines.toString(), link));
+    }
+
+    public void unpublished(Employee employee, ScheduleWeek week) {
+        String isoWeek = String.valueOf(week.isoWeek());
+        send(employee, text("mail.unpublished.subject", isoWeek),
+                text("mail.unpublished.body", employee.getFirstName(), isoWeek));
+    }
+
+    public void fillInAvailability(Employee employee, LocalDate monday, ZonedDateTime deadline) {
+        String isoWeek = String.valueOf(Weeks.isoWeek(monday));
+        DateTimeFormatter day = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+        send(employee, text("mail.reminder.subject", isoWeek), text("mail.reminder.body", employee.getFirstName(), isoWeek,
+                monday.format(day) + " – " + monday.plusDays(6).format(day),
+                deadline.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm", Locale.ENGLISH)),
+                properties.baseUrl() + "/availability?month=" + YearMonth.from(monday)));
     }
 
     public void changed(Employee employee, ScheduleWeek week, String changeKey, Object... arguments) {

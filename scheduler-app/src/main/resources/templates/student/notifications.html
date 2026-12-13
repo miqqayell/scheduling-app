@@ -6,7 +6,12 @@
     <header th:replace="~{fragments/layout :: studentHeader(#{student.alerts.title})}"></header>
     <div th:replace="~{fragments/layout :: flash}"></div>
     <div class="alerts-list">
-        <div th:if="${requests.isEmpty()}" class="empty-state" th:text="#{student.alerts.empty}"></div>
+        <article class="panel mb-2" th:each="r : ${reminders}">
+            <strong th:text="#{student.reminder.title(${r.isoWeek()})}">When can you work in week 52?</strong>
+            <div class="my-2" th:text="|${#temporals.format(r.monday(), 'd MMM')} – ${#temporals.format(r.sunday(), 'd MMM')} · #{availability.deadlineShort(${#temporals.format(r.deadline(), 'EEE d MMM, HH:mm')})}|"></div>
+            <a class="btn btn-primary" th:href="@{/availability(month=${#temporals.format(r.monday(), 'yyyy-MM')})}" th:text="#{student.reminder.open}">Fill in my availability</a>
+        </article>
+        <div th:if="${requests.isEmpty() and reminders.isEmpty()}" class="empty-state" th:text="#{student.alerts.empty}"></div>
         <article class="panel mb-2" th:each="r : ${requests}">
             <div class="d-flex justify-content-between gap-2">
                 <strong th:text="${r.canAnswer()} ? #{request.title} : #{request.title.closed}">Can you work?</strong>

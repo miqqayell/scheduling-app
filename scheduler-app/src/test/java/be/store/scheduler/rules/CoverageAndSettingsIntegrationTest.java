@@ -91,14 +91,16 @@ class CoverageAndSettingsIntegrationTest {
 
         mvc.perform(post("/admin/coverage/rules").session(admin).with(csrf())
                         .param("days", "SATURDAY", "SUNDAY").param("_days", "on")
-                        .param("startTime", "11:00").param("endTime", "15:00").param("minPeople", "2"))
+                        .param("startTime", "11:00").param("endTime", "15:00").param("minPeople", "2")
+                        .param("skillId", String.valueOf(skills.findByCode("BAKERY").orElseThrow().getId())))
                 .andExpect(redirectedUrl("/admin/coverage"));
         CoverageRule rule = rules.findAllByOrderByStartTimeAscIdAsc().getLast();
         assertThat(rule.getDays()).containsExactly(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
 
         mvc.perform(get("/admin/coverage").session(admin))
                 .andExpect(content().string(containsString("Sat, Sun")))
-                .andExpect(content().string(containsString("at least 2 people")));
+                .andExpect(content().string(containsString("at least 2 people")))
+                .andExpect(content().string(containsString("someone for Bakery")));
 
         mvc.perform(post("/admin/coverage/rules").session(admin).with(csrf())
                         .param("_days", "on").param("startTime", "15:00").param("endTime", "11:00").param("minPeople", "2"))
@@ -143,13 +145,15 @@ class CoverageAndSettingsIntegrationTest {
     @Test
     void shiftRulesAreValidated() throws Exception {
         mvc.perform(post("/admin/coverage/shift-rules").session(admin).with(csrf())
-                        .param("minShiftHours", "8").param("maxShiftHours", "4").param("slotMinutes", "30")
+                        .param("minShiftHours", "8").param("maxShiftHours", "4")
+                        .param("usualMinShiftHours", "5").param("usualMaxShiftHours", "7").param("slotMinutes", "30")
                         .param("baseMinPeople", "1"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("The longest shift can&#39;t be shorter than the shortest shift.")));
 
         mvc.perform(post("/admin/coverage/shift-rules").session(admin).with(csrf())
-                        .param("minShiftHours", "3").param("maxShiftHours", "8.5").param("slotMinutes", "15")
+                        .param("minShiftHours", "3").param("maxShiftHours", "8.5")
+                        .param("usualMinShiftHours", "5").param("usualMaxShiftHours", "7").param("slotMinutes", "15")
                         .param("baseMinPeople", "1")
                         .param("openingSkillId", String.valueOf(skills.findByCode("OPEN").orElseThrow().getId()))
                         .param("closingSkillId", String.valueOf(skills.findByCode("CLOSE").orElseThrow().getId())))
@@ -157,7 +161,15 @@ class CoverageAndSettingsIntegrationTest {
         assertThat(settings.current().getSlotMinutes()).isEqualTo(15);
 
         mvc.perform(post("/admin/coverage/shift-rules").session(admin).with(csrf())
-                        .param("minShiftHours", "3").param("maxShiftHours", "8.5").param("slotMinutes", "30")
+                        .param("minShiftHours", "3").param("maxShiftHours", "8.5")
+                        .param("usualMinShiftHours", "2").param("usualMaxShiftHours", "9").param("slotMinutes", "30")
+                        .param("baseMinPeople", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("The usual length must lie between")));
+
+        mvc.perform(post("/admin/coverage/shift-rules").session(admin).with(csrf())
+                        .param("minShiftHours", "3").param("maxShiftHours", "8.5")
+                        .param("usualMinShiftHours", "5").param("usualMaxShiftHours", "7").param("slotMinutes", "30")
                         .param("baseMinPeople", "1")
                         .param("openingSkillId", String.valueOf(skills.findByCode("OPEN").orElseThrow().getId()))
                         .param("closingSkillId", String.valueOf(skills.findByCode("CLOSE").orElseThrow().getId())))

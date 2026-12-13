@@ -35,22 +35,40 @@
             <div class="small mt-1" th:text="#{draft.gaps.fix}"></div>
         </div>
 
+        <div class="people-strip" th:unless="${draft.running()}">
+            <div class="small text-body-secondary" th:text="#{arrange.hint}">Drag a name onto a day.</div>
+            <div class="people-chips">
+                <div class="person-chip" role="button" tabindex="0" draggable="true" data-draggable
+                     th:each="p : ${draft.peopleByName()}" th:attr="data-person=${p.employeeId()}">
+                    <span class="fw-semibold" th:text="${p.name()}">Lena Maes</span>
+                    <span class="small text-body-secondary" th:text="|${@hours.format(p.planned())} / ${@hours.format(p.cap())}|">6 h / 20 h</span>
+                    <span hidden th:each="f : ${p.fits()}" th:attr="data-fit-day=${f.date()},data-state=${f.state()}"><th:block
+                            th:if="${f.state() == 'none'}" th:text="#{availability.notAvailable}">Not available</th:block><th:block
+                            th:if="${f.state() == 'working'}" th:text="#{arrange.working}">Works</th:block><th:block
+                            th:if="${f.allDay()}" th:text="#{availability.allDay}">All day</th:block><th:block
+                            th:if="${f.state() == 'available' and !f.allDay()}"><th:block th:each="r : ${f.times()}" th:text="| ${#temporals.format(r.start(), 'HH:mm')}–${#temporals.format(r.end(), 'HH:mm')}|">05:30–14:00</th:block></th:block></span>
+                </div>
+            </div>
+        </div>
+
         <div class="draft-grid-wrap">
-            <div class="draft-grid">
-                <div class="draft-day" th:each="d : ${draft.days()}">
+            <div class="draft-grid" th:attr="data-arrange-url=${draft.running()} ? null : @{/admin/weeks/{id}/arrange(id=${week.id})}">
+                <div class="draft-day" th:each="d : ${draft.days()}" th:attr="data-drop-day=${d.date()}">
                     <div class="draft-day-head">
                         <a class="d-flex justify-content-between text-decoration-none" th:href="@{/admin/weeks/{id}/days/{date}(id=${week.id},date=${d.date()})}">
                             <span class="fw-semibold text-body" th:text="${#temporals.format(d.date(), 'EEE d')}">Mon 7</span>
                             <span class="small" th:text="#{action.edit}">Edit</span>
                         </a>
-                        <div class="small text-body-secondary"
+                        <div class="small drop-hint" hidden></div>
+                        <div class="small text-body-secondary day-hours"
                              th:text="|${#temporals.format(d.opensAt(), 'HH:mm')}–${#temporals.format(d.closesAt(), 'HH:mm')}|">05:30–21:00</div>
                         <div class="coverage-strip" th:attr="aria-label=#{draft.coverage}">
                             <span th:each="c : ${d.cells()}" th:class="|cov cov-${c.state()}|"
-                                  th:title="|${#temporals.format(c.start(), 'HH:mm')}–${#temporals.format(c.end(), 'HH:mm')}: ${c.planned()} / ${c.needed()}|"></span>
+                                  th:title="|${#temporals.format(c.start(), 'HH:mm')}–${#temporals.format(c.end(), 'HH:mm')}: ${c.planned()} / ${c.needed()}${c.missingSkills().isEmpty() ? '' : ' · ' + #messages.msg('draft.cell.noSkill', #strings.listJoin(c.missingSkills(), ', '))}|"></span>
                         </div>
                     </div>
-                    <div class="shift-card" th:each="c : ${d.cards()}" th:classappend="${c.locked()} ? locked">
+                    <div class="shift-card" th:each="c : ${d.cards()}" th:classappend="${c.locked()} ? locked" data-draggable
+                         role="button" tabindex="0" th:attr="draggable=${draft.running()} ? 'false' : 'true',data-shift=${c.id()},data-person=${c.employeeId()},data-day=${d.date()}">
                         <div class="shift-time" th:text="|${#temporals.format(c.start(), 'HH:mm')} – ${#temporals.format(c.end(), 'HH:mm')}|">05:30 – 14:00</div>
                         <div class="shift-name">
                             <span th:text="${c.name()}">Lena Maes</span>
@@ -88,6 +106,8 @@
                             <span th:text="#{draft.rule.opener(${draft.rules().openingSkill()})}">Opener</span></li>
                         <li th:if="${!draft.rules().closingSkill().isEmpty()}"><span class="ok">✓</span>
                             <span th:text="#{draft.rule.closer(${draft.rules().closingSkill()})}">Closer</span></li>
+                        <li th:each="k : ${draft.rules().neededSkills()}"><span class="ok">✓</span>
+                            <span th:text="#{draft.rule.skill(${k})}">Bakery</span></li>
                     </ul>
                     <div th:if="${!draft.violations().isEmpty()}" class="alert alert-warning py-2 small">
                         <strong th:text="#{draft.violations}">Broken by hand:</strong>
@@ -97,6 +117,7 @@
                     <ol class="small ps-3">
                         <li th:text="#{draft.goal.cover}">Cover every half hour</li>
                         <li th:text="#{draft.goal.min}">Give people their minimum hours</li>
+                        <li th:text="#{draft.goal.length(${@hours.format(draft.rules().usualMin())}, ${@hours.format(draft.rules().usualMax())})}">Keep shifts between 5 and 7 hours</li>
                         <li th:text="#{draft.goal.fair}">Spread hours fairly, core staff first</li>
                         <li th:text="#{draft.goal.preferred}">Use preferred times</li>
                         <li th:text="#{draft.goal.noExtra}">Not plan more people than needed</li>

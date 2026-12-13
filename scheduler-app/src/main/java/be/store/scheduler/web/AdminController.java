@@ -1,5 +1,6 @@
 package be.store.scheduler.web;
 
+import be.store.scheduler.availability.AvailabilityReminderService;
 import be.store.scheduler.availability.AvailabilityService;
 import be.store.scheduler.schedule.ScheduleWeekRepository;
 import be.store.scheduler.schedule.Weeks;
@@ -19,8 +20,11 @@ public class AdminController {
     private final AvailabilityService availabilityService;
     private final ScheduleWeekRepository weeks;
     private final Clock clock;
+    private final AvailabilityReminderService reminders;
 
-    public AdminController(AvailabilityService availabilityService, ScheduleWeekRepository weeks, Clock clock) {
+    public AdminController(AvailabilityService availabilityService, ScheduleWeekRepository weeks, Clock clock,
+                           AvailabilityReminderService reminders) {
+        this.reminders = reminders;
         this.availabilityService = availabilityService;
         this.weeks = weeks;
         this.clock = clock;
@@ -35,6 +39,7 @@ public class AdminController {
         model.addAttribute("matrix", matrix);
         model.addAttribute("deadline", matrix.deadline().atZone(Weeks.ZONE));
         model.addAttribute("week", weeks.findByWeekStart(monday).orElse(null));
+        model.addAttribute("reminded", reminders.lastSent(monday).orElse(null));
         return "admin/overview";
     }
 

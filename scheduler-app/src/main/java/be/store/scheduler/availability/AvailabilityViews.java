@@ -26,7 +26,10 @@ public final class AvailabilityViews {
         }
     }
 
-    public record DayView(LocalDate date, boolean inMonth, DayHours hours, List<SlotView> slots, boolean editable,
+    public record ShiftView(LocalDate date, LocalTime start, LocalTime end, boolean changed) {
+    }
+
+    public record DayView(LocalDate date, boolean inMonth, DayHours hours, List<SlotView> slots, ShiftView shift, boolean editable,
                           boolean past, boolean today) {
 
         public boolean notAvailable() {

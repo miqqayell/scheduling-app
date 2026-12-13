@@ -33,6 +33,7 @@
     </div>
 
     <div class="form-section-title" th:text="#{employees.col.skills}">Skills</div>
+    <p class="form-text mt-0" th:text="#{employees.skills.hint}"></p>
     <div class="form-check" th:each="s : ${skills}">
         <input class="form-check-input" type="checkbox" th:field="*{skillIds}" th:value="${s.id}">
         <label class="form-check-label" th:for="${#ids.prev('skillIds')}" th:text="${s.label}">Open the store</label>

@@ -24,6 +24,9 @@
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
+                <th:block th:if="${!r.deadlinePassed() and r.submitted() < r.expected() and (r.week() == null or !r.week().published)}">
+                    <div th:replace="~{admin/week-stats :: remind(${r.monday()}, ${r.expected() - r.submitted()}, ${r.reminded()}, 'weeks')}"></div>
+                </th:block>
                 <span th:if="${r.week() != null}" class="state-chip state-submitted"
                       th:text="#{'week.status.' + ${r.week().status}}">Collecting</span>
                 <a th:if="${r.week() != null}" class="btn btn-sm btn-outline-primary"
